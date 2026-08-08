@@ -1,8 +1,6 @@
 const { useState, useEffect, useMemo, Component } = React;
 const { Film, Tv, Search, Settings } = window.LucideIcons;
-const { AppContext, MoviesView, TvView, SearchView, ProfileView, SeeAllView, DetailsModal, PlayerOverlay, DEFAULT_SERVERS } = window.UIP;
 
-// Error Boundary prevents the black screen of death
 class ErrorBoundary extends Component {
     constructor(props) { super(props); this.state = { hasError: false, errorMsg: '' }; }
     static getDerivedStateFromError(error) { return { hasError: true, errorMsg: error.message }; }
@@ -20,21 +18,21 @@ const THEMES = [
 ];
 
 const App = () => {
-    // Core State
+    // LATE BINDING: Prevents Error 130 by grabbing views only when App mounts
+    const { AppContext, MoviesView, TvView, SearchView, ProfileView, SeeAllView, DetailsModal, PlayerOverlay, DEFAULT_SERVERS } = window.UIP;
+
     const [tmdbKey, setTmdbKey] = useState(() => localStorage.getItem('vaTmdbKey') || '15d2ea6d0dc1d476efbca3eba2b9bbfb');
     const [selectedServerId, setSelectedServerId] = useState(() => localStorage.getItem('vaServer') || 'vidsrc2');
     const [dbLanguage, setDbLanguage] = useState(() => localStorage.getItem('vaLanguage') || 'en-US');
     const [servers, setServers] = useState(() => { try { const saved = localStorage.getItem('vaServers'); return saved ? JSON.parse(saved) : DEFAULT_SERVERS; } catch(e) { return DEFAULT_SERVERS; } });
     const [appTheme, setAppTheme] = useState(() => { try { return JSON.parse(localStorage.getItem('vaTheme')) || THEMES[0]; } catch(e) { return THEMES[0]; } });
     
-    // Persistent Storage Data
     const [favorites, setFavorites] = useState(() => { try { return JSON.parse(localStorage.getItem('vaFavorites')) || []; } catch(e) { return []; } });
     const [historyList, setHistoryList] = useState(() => { try { return JSON.parse(localStorage.getItem('vaHistory')) || []; } catch(e) { return []; } });
     const [watchedEpisodes, setWatchedEpisodes] = useState(() => { try { return JSON.parse(localStorage.getItem('vaWatched')) || {}; } catch(e) { return {}; } });
     const [customLists, setCustomLists] = useState(() => { try { return JSON.parse(localStorage.getItem('vaCustomLists')) || []; } catch(e) { return []; } });
     const [hideAdult, setHideAdult] = useState(() => { try { const saved = localStorage.getItem('vaHideAdult'); return saved !== null ? JSON.parse(saved) : true; } catch(e) { return true; } });
 
-    // UI State (Defaults to 'movies' because we deleted the 'home' tab)
     const [activeTab, setActiveTab] = useState('movies'); 
     const [seeAllConfig, setSeeAllConfig] = useState(null); 
     const [selectedMedia, setSelectedMedia] = useState(null); 
@@ -42,20 +40,13 @@ const App = () => {
     const [notifications, setNotifications] = useState([]);
     const [loadingNotifications, setLoadingNotifications] = useState(false);
 
-    // Apply Theme to DOM and Save
     useEffect(() => {
         document.documentElement.style.setProperty('--theme-color', appTheme.color);
         document.documentElement.style.setProperty('--theme-hover', appTheme.hover);
         document.documentElement.style.setProperty('--theme-light', appTheme.light);
         localStorage.setItem('vaTheme', JSON.stringify(appTheme));
-        
-        const loadCore = document.getElementById('loading-core');
-        if(loadCore) { loadCore.style.backgroundColor = appTheme.color; }
-        const loadSpinner = document.getElementById('loading-spinner');
-        if(loadSpinner) { loadSpinner.style.borderTopColor = appTheme.color; }
     }, [appTheme]);
 
-    // Save to Storage
     useEffect(() => localStorage.setItem('vaFavorites', JSON.stringify(favorites)), [favorites]);
     useEffect(() => localStorage.setItem('vaHistory', JSON.stringify(historyList)), [historyList]);
     useEffect(() => localStorage.setItem('vaWatched', JSON.stringify(watchedEpisodes)), [watchedEpisodes]);
@@ -92,7 +83,6 @@ const App = () => {
 
     const launchPlayer = (item, season = null, episode = null, epTitle = null, fullDetails = null) => {
         const type = item.media_type || item.Type || (item.name ? 'tv' : 'movie');
-        
         setActivePlayerMedia({ tmdbId: item.id, imdbId: item.imdbID || item.external_ids?.imdb_id || fullDetails?.external_ids?.imdb_id, type: type === 'series' ? 'tv' : type, season, episode, title: item.title || item.name || item.Title });
         if (type === 'tv' || type === 'series') markEpisodeWatched(item.id, season, episode, true);
 
