@@ -1,5 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         
+:root {
+    /* Default Indigo Theme */
+    --theme-color: #4f46e5;
+    --theme-hover: #4338ca;
+    --theme-light: rgba(79, 70, 229, 0.2);
+}
+
 body {
     font-family: 'Inter', sans-serif;
     background-color: #0f0f0f;
@@ -7,19 +14,21 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-/* Aggressive Scrollbar Hiding & Smooth Fluid Scrolling */
+/* Theme utility classes used throughout the React app */
+.text-theme { color: var(--theme-color) !important; }
+.bg-theme { background-color: var(--theme-color) !important; }
+.bg-theme-hover:hover { background-color: var(--theme-hover) !important; }
+.bg-theme-light { background-color: var(--theme-light) !important; }
+.border-theme { border-color: var(--theme-color) !important; }
+.stroke-theme { stroke: var(--theme-color) !important; }
+
+/* Hide Scrollbars securely */
 .hide-scrollbar { 
     -ms-overflow-style: none !important; 
     scrollbar-width: none !important; 
     -webkit-overflow-scrolling: touch;
-    scroll-behavior: smooth;
 }
-.hide-scrollbar::-webkit-scrollbar { 
-    display: none !important; 
-    width: 0 !important;
-    height: 0 !important;
-    background: transparent !important;
-}
+.hide-scrollbar::-webkit-scrollbar { display: none !important; }
 
 .hero-gradient { background: linear-gradient(to top, #0f0f0f 0%, rgba(15,15,15,0.8) 20%, transparent 60%); }
 .modal-gradient { background: linear-gradient(to top, #131313 0%, rgba(19, 19, 19, 0.8) 35%, transparent 100%); }
