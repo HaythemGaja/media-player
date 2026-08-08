@@ -1,5 +1,5 @@
 const { useState, useEffect, useContext, useMemo } = React;
-const { Search, X, PlayCircle, Heart, Plus, Trash2, Share2, Clock, PieChart, BarChart2, History, Play, Bell, Server, User, Filter, Settings } = window.LucideIcons;
+const { Search, X, PlayCircle, Heart, Plus, Trash2, Share2, Clock, PieChart, BarChart2, History, Play, Bell, Server, User, Filter, Settings, Check } = window.LucideIcons;
 const { AppContext, HeroBanner, NewEpisodesRow, ContinueWatchingRow, MediaRow, FilteredGridView, ROW_CONFIGS, GENRE_MAP, DEFAULT_SERVERS } = window.UIP;
 
 const MoviesView = () => {
@@ -311,13 +311,43 @@ const ProfileView = () => {
                             </button>
                         </div>
 
+                        {/* Interactive Server List (Click to set default) */}
                         <div className="bg-[#181818] p-4 rounded-xl border border-gray-800">
                             <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-base font-bold text-white flex items-center gap-2"><Server size={18} className="text-indigo-400"/> Servers</h2>
+                                <h2 className="text-base font-bold text-white flex items-center gap-2"><Server size={18} className="text-indigo-400"/> Default Server</h2>
                                 <button onClick={handleResetServers} className="text-xs text-indigo-400 hover:text-indigo-300 font-bold transition-colors">Reset to Default</button>
                             </div>
                             
-                            <div className="space-y-3 mb-4">
+                            {servers.length > 0 && (
+                                <div className="space-y-2 mb-6">
+                                    <p className="text-xs text-gray-500 mb-2">Tap a server below to set it as your default for all playback.</p>
+                                    {servers.map(server => {
+                                        const isSelected = selectedServerId === server.id;
+                                        return (
+                                        <div 
+                                            key={server.id} 
+                                            onClick={() => setSelectedServerId(server.id)}
+                                            className={`flex justify-between items-center p-3 rounded-lg cursor-pointer transition-colors border ${isSelected ? 'bg-indigo-600/10 border-indigo-500' : 'bg-[#2b2b2b] border-transparent hover:bg-neutral-700'}`}
+                                        >
+                                            <div className="flex flex-col overflow-hidden mr-2">
+                                                <span className={`text-sm font-bold truncate ${isSelected ? 'text-indigo-400' : 'text-white'}`}>
+                                                    {server.name} {isSelected && <span className="text-[10px] ml-2 bg-indigo-600 text-white px-2 py-0.5 rounded-full relative -top-0.5">ACTIVE</span>}
+                                                </span>
+                                                <span className="text-[10px] text-gray-400 truncate font-mono">{server.urlTemplate}</span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {isSelected && <Check size={18} className="text-indigo-500"/>}
+                                                <button onClick={(e) => { e.stopPropagation(); handleRemoveServer(server.id); }} className="p-1.5 bg-red-900/40 hover:bg-red-600 text-red-500 hover:text-white rounded transition-colors flex-shrink-0">
+                                                    <Trash2 size={14}/>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )})}
+                                </div>
+                            )}
+
+                            <div className="space-y-3 border-t border-gray-800 pt-4">
+                                <h3 className="text-xs font-bold text-gray-400 uppercase">Add Custom Server</h3>
                                 <input type="text" placeholder="Server Name (e.g. StreamIMDb)" value={customServerName} onChange={e => setCustomServerName(e.target.value)} className="w-full bg-[#2b2b2b] px-3 py-2 rounded outline-none text-sm" />
                                 <input type="text" placeholder="Server Link (e.g. streamimdb.ru)" value={customServerUrl} onChange={e => setCustomServerUrl(e.target.value)} className="w-full bg-[#2b2b2b] px-3 py-2 rounded outline-none text-sm font-mono" />
                                 <p className="text-[10px] text-gray-500 mt-1 leading-relaxed">
@@ -326,23 +356,6 @@ const ProfileView = () => {
                                 </p>
                                 <button onClick={handleAddServer} className="w-full bg-indigo-600 hover:bg-indigo-500 py-2 rounded font-bold text-sm transition-colors mt-2">Add Server</button>
                             </div>
-                            
-                            {servers.length > 0 && (
-                                <div className="mt-4 space-y-2 border-t border-gray-800 pt-4">
-                                    <h3 className="text-xs font-bold text-gray-400 uppercase">Saved Servers</h3>
-                                    {servers.map(server => (
-                                        <div key={server.id} className="flex justify-between items-center bg-[#2b2b2b] p-2 rounded">
-                                            <div className="flex flex-col overflow-hidden mr-2">
-                                                <span className="text-sm font-bold text-white truncate">{server.name}</span>
-                                                <span className="text-[10px] text-gray-400 truncate font-mono">{server.urlTemplate}</span>
-                                            </div>
-                                            <button onClick={() => handleRemoveServer(server.id)} className="p-1.5 bg-red-900/40 hover:bg-red-600 text-red-500 hover:text-white rounded transition-colors flex-shrink-0">
-                                                <Trash2 size={14}/>
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
                         </div>
 
                         <div className="bg-[#181818] p-4 rounded-xl border border-gray-800">
