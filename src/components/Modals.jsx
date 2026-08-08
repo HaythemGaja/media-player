@@ -1,9 +1,9 @@
 const { useState, useEffect, useContext, useMemo } = React;
-const { X, ArrowLeft, ExternalLink, Play, Film, Clock, User, Plus, Check, ListPlus, CheckCircle2, Circle, PlayCircle, ChevronDown, Cast, Globe, CheckCheck, Copy, Star } = window.LucideIcons;
+const { X, ArrowLeft, ExternalLink, Play, Film, User, Plus, Check, ListPlus, CheckCircle2, Circle, PlayCircle, ChevronDown, Settings, Server, Star } = window.LucideIcons;
 const { AppContext, LoadingSpinner } = window.UIP;
 
 // ---------------------------------------------------------
-// DETAILS MODAL (The large popup when you click a movie/show)
+// DETAILS MODAL
 // ---------------------------------------------------------
 const DetailsModal = ({ media, onClose }) => {
     const { tmdbKey, dbLanguage, watchedEpisodes, markEpisodeWatched, favorites, toggleFavorite, customLists, toggleItemInList, launchPlayer, isRTL } = useContext(AppContext);
@@ -39,7 +39,6 @@ const DetailsModal = ({ media, onClose }) => {
     
     const isFav = favorites.some(f => f.id === details.id);
     const showWatchedMap = watchedEpisodes[details.id] || {};
-
     const videos = details.videos?.results || [];
     const trailer = videos.find(v => v.type === 'Trailer' && v.site === 'YouTube') || videos.find(v => v.site === 'YouTube');
 
@@ -169,13 +168,14 @@ const DetailsModal = ({ media, onClose }) => {
 };
 
 // ---------------------------------------------------------
-// PLAYER OVERLAY (Ad-Free Iframe Implementation)
+// PLAYER OVERLAY (Includes On-The-Fly Server Menu)
 // ---------------------------------------------------------
 const PlayerOverlay = () => {
-    const { selectedServerId, servers, activePlayerMedia, setActivePlayerMedia } = useContext(AppContext);
+    const { selectedServerId, setSelectedServerId, servers, activePlayerMedia, setActivePlayerMedia } = useContext(AppContext);
     const [iframeLoaded, setIframeLoaded] = useState(false);
+    const [showServerMenu, setShowServerMenu] = useState(false);
     
-    // 1. Listen for the Escape Key to close the player
+    // Listen for Escape Key
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') setActivePlayerMedia(null);
@@ -184,9 +184,14 @@ const PlayerOverlay = () => {
         return () => document.removeEventListener('keydown', handleKeyDown);
     }, [setActivePlayerMedia]);
 
+    // Force re-show the loading spinner when server changes
+    useEffect(() => {
+        setIframeLoaded(false);
+    }, [selectedServerId]);
+
     if (!activePlayerMedia) return null;
     
-    // 2. Build the final URL based on the selected server
+    // Process server URL
     const activeUrl = useMemo(() => {
         const server = servers.find(s => s.id === selectedServerId) || servers[0];
         let formatted = server.urlTemplate
@@ -197,50 +202,73 @@ const PlayerOverlay = () => {
         if (activePlayerMedia.type === 'tv' || activePlayerMedia.type === 'series') {
             return formatted.replace(/\{s\}/g, activePlayerMedia.season || '').replace(/\{e\}/g, activePlayerMedia.episode || '');
         }
-        
         return formatted.replace(/\/\{s\}\/\{e\}/g, '').replace(/[?&](s|season)=\{s\}&(e|episode)=\{e\}/g, '').replace(/-\{s\}-\{e\}/g, '').replace(/\{s\}/g, '').replace(/\{e\}/g, '').replace(/[?&]$/, '');
     }, [activePlayerMedia, selectedServerId, servers]);
 
     const closePlayer = () => setActivePlayerMedia(null);
 
     return (
-        // Overlay container. Clicking this black background closes the player.
-        <div 
-            className="fixed inset-0 z-[100] bg-black/95 flex flex-col justify-center items-center animate-in fade-in"
-            onClick={closePlayer}
-        >
-            {/* The actual video player wrapper. stopPropagation prevents closing when clicking the video */}
-            <div 
-                className="relative w-full max-w-5xl mx-auto flex flex-col"
-                onClick={e => e.stopPropagation()}
-            >
-                {/* Header / Close Button */}
+        <div className="fixed inset-0 z-[100] bg-black/95 flex flex-col justify-center items-center animate-in fade-in" onClick={closePlayer}>
+            
+            <div className="relative w-full max-w-5xl mx-auto flex flex-col" onClick={e => e.stopPropagation()}>
+                
+                {/* Header Area */}
                 <div className="flex items-center justify-between pb-4 px-4">
                     <span className="font-bold text-white text-sm sm:text-base line-clamp-1 drop-shadow-md">
                         {activePlayerMedia.title}
                         {activePlayerMedia.type === 'tv' && ` - S${activePlayerMedia.season} E${activePlayerMedia.episode}`}
                     </span>
-                    <button 
-                        onClick={closePlayer} 
-                        className="text-gray-400 hover:text-white p-2 rounded-full bg-neutral-900/50 hover:bg-neutral-800 transition-colors"
-                        title="Close (Esc)"
-                    >
-                        <X size={24} />
-                    </button>
+                    
+                    {/* UI Controls (Server & Close) */}
+                    <div className="flex items-center gap-2">
+                        
+                        {/* IN-PLAYER SERVER SELECTOR */}
+                        <div className="relative">
+                            <button 
+                                onClick={() => setShowServerMenu(!showServerMenu)} 
+                                className="flex items-center gap-2 text-gray-300 hover:text-white py-1.5 px-3 rounded-full bg-neutral-900/80 hover:bg-neutral-800 border border-neutral-700 transition-colors"
+                            >
+                                <Server size={16} className="text-indigo-400" />
+                                <span className="text-xs font-bold hidden sm:inline">Change Server</span>
+                            </button>
+                            
+                            {showServerMenu && (
+                                <>
+                                    <div className="fixed inset-0 z-40" onClick={() => setShowServerMenu(false)}></div>
+                                    <div className="absolute top-full right-0 mt-2 w-56 bg-[#1e1e1e] border border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden">
+                                        <div className="p-3 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-700">Select Source</div>
+                                        <div className="max-h-60 overflow-y-auto hide-scrollbar p-1">
+                                            {servers.map(s => (
+                                                <button 
+                                                    key={s.id} 
+                                                    onClick={() => { setSelectedServerId(s.id); setShowServerMenu(false); }} 
+                                                    className={`w-full flex items-center justify-between px-3 py-2.5 text-xs rounded-lg transition-colors ${selectedServerId === s.id ? 'bg-indigo-600/20 text-indigo-400 font-bold' : 'text-gray-300 hover:bg-neutral-800 hover:text-white'}`}
+                                                >
+                                                    <span className="truncate pr-2">{s.name}</span>
+                                                    {selectedServerId === s.id && <Check size={14} className="flex-shrink-0" />}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+
+                        {/* Close Button */}
+                        <button onClick={closePlayer} className="text-gray-400 hover:text-white p-1.5 rounded-full bg-neutral-900/80 hover:bg-red-600 transition-colors" title="Close (Esc)">
+                            <X size={24} />
+                        </button>
+                    </div>
                 </div>
 
-                {/* Video Container */}
+                {/* Video Frame Container */}
                 <div className="relative w-full aspect-video bg-neutral-950 rounded-xl overflow-hidden shadow-2xl border border-neutral-800 flex items-center justify-center">
-                    
-                    {/* Native Spinner shown while iframe loads */}
                     {!iframeLoaded && (
                         <div className="absolute inset-0 flex flex-col items-center justify-center z-0 bg-neutral-900">
                             <LoadingSpinner />
-                            <span className="text-xs text-gray-500 font-mono mt-2">Loading Server...</span>
+                            <span className="text-xs text-gray-500 font-mono mt-2 animate-pulse">Connecting to server...</span>
                         </div>
                     )}
-
-                    {/* Highly restrictive iframe logic injected here */}
                     <iframe 
                         src={activeUrl} 
                         className={`absolute inset-0 w-full h-full border-0 z-10 transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
@@ -252,15 +280,10 @@ const PlayerOverlay = () => {
                     ></iframe>
                 </div>
 
-                {/* Footer Fallback Link */}
+                {/* Footer Fallback */}
                 <div className="pt-6 text-center text-sm text-gray-500 font-medium">
                     Having trouble? {' '}
-                    <a 
-                        href={activeUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer" 
-                        className="text-indigo-400 hover:text-indigo-300 hover:underline inline-flex items-center gap-1 transition-colors"
-                    >
+                    <a href={activeUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 hover:underline inline-flex items-center gap-1 transition-colors">
                         Open in new tab <ExternalLink size={14} />
                     </a>
                 </div>
