@@ -1,8 +1,8 @@
 const { useState, useEffect, useContext, useMemo } = React;
 const { Search, X, PlayCircle, Heart, Plus, Trash2, Share2, Clock, PieChart, BarChart2, History, Play, Bell, Server, User, Filter, Settings, Check } = window.LucideIcons;
-const { AppContext, HeroBanner, NewEpisodesRow, ContinueWatchingRow, MediaRow, FilteredGridView, ROW_CONFIGS, GENRE_MAP, DEFAULT_SERVERS } = window.UIP;
 
 const MoviesView = () => {
+    const { AppContext, HeroBanner, ContinueWatchingRow, MediaRow, ROW_CONFIGS } = window.UIP;
     const { setSeeAllConfig } = useContext(AppContext);
     return (
         <div className="pb-24 animate-in fade-in duration-500 relative">
@@ -16,6 +16,7 @@ const MoviesView = () => {
 };
 
 const TvView = () => {
+    const { AppContext, HeroBanner, ContinueWatchingRow, NewEpisodesRow, MediaRow, ROW_CONFIGS } = window.UIP;
     const { setSeeAllConfig } = useContext(AppContext);
     return (
         <div className="pb-24 animate-in fade-in duration-500 relative">
@@ -30,6 +31,7 @@ const TvView = () => {
 };
 
 const SearchView = () => {
+    const { AppContext } = window.UIP;
     const { tmdbKey, dbLanguage, hideAdult, openDetails } = useContext(AppContext);
     const [searchQuery, setSearchQuery] = useState('');
     const [results, setResults] = useState([]);
@@ -41,7 +43,7 @@ const SearchView = () => {
                 .then(res => res.json()).then(data => setResults((data.results || []).filter(i => i.media_type !== 'person' && i.backdrop_path && (hideAdult ? !i.adult : true))));
         }, 500);
         return () => clearTimeout(handler);
-    }, [searchQuery]);
+    }, [searchQuery, tmdbKey, dbLanguage, hideAdult]);
 
     return (
         <div className="pt-12 pb-24 px-4 max-w-2xl mx-auto min-h-screen animate-in fade-in">
@@ -63,6 +65,7 @@ const SearchView = () => {
 };
 
 const ProfileView = () => {
+    const { AppContext, GENRE_MAP, DEFAULT_SERVERS } = window.UIP;
     const { 
         historyList, setHistoryList, customLists, setCustomLists, favorites, openDetails, 
         hideAdult, setHideAdult, selectedServerId, setSelectedServerId,
@@ -91,7 +94,7 @@ const ProfileView = () => {
         const totalDays = (totalHours / 24).toFixed(1);
         const topGenres = Object.entries(genres).sort((a,b) => b[1] - a[1]).slice(0, 3).map(g => GENRE_MAP[g[0]] || "Unknown");
         return { totalHours, totalDays, typeCount, topGenres };
-    }, [historyList]);
+    }, [historyList, GENRE_MAP]);
 
     const handleShareList = (list) => {
         const text = `Check out my list "${list.name}" on Universal Index Player:\n\n` + list.items.map((i, idx) => `${idx + 1}. ${i.Title} (${i.Type})`).join('\n');
@@ -185,8 +188,6 @@ const ProfileView = () => {
             </div>
 
             <div className="px-6">
-                
-                {/* Watchlist Tab */}
                 {activeProfileTab === 'watchlist' && (
                     <div className="animate-in fade-in">
                         {favorites.length === 0 ? (
@@ -203,7 +204,6 @@ const ProfileView = () => {
                     </div>
                 )}
 
-                {/* Lists Tab */}
                 {activeProfileTab === 'lists' && (
                     <div className="animate-in fade-in space-y-6">
                         {newListMode ? (
@@ -237,7 +237,6 @@ const ProfileView = () => {
                     </div>
                 )}
 
-                {/* History Tab */}
                 {activeProfileTab === 'history' && (
                     <div className="animate-in fade-in">
                         {historyList.length === 0 ? (
@@ -263,7 +262,6 @@ const ProfileView = () => {
                     </div>
                 )}
 
-                {/* Stats Tab */}
                 {activeProfileTab === 'stats' && (
                     <div className="animate-in fade-in space-y-4">
                         <div className="grid grid-cols-2 gap-4">
@@ -299,11 +297,8 @@ const ProfileView = () => {
                     </div>
                 )}
 
-                {/* Settings Tab */}
                 {activeProfileTab === 'settings' && (
                     <div className="animate-in fade-in space-y-6">
-                        
-                        {/* THEMES */}
                         <div className="bg-[#181818] p-4 rounded-xl border border-gray-800 shadow-sm">
                             <h2 className="text-base font-bold text-white mb-4">App Theme</h2>
                             <div className="grid grid-cols-2 gap-3">
@@ -316,13 +311,11 @@ const ProfileView = () => {
                             </div>
                         </div>
 
-                        {/* SERVERS */}
                         <div className="bg-[#181818] p-4 rounded-xl border border-gray-800 shadow-sm">
                             <div className="flex justify-between items-center mb-4">
                                 <h2 className="text-base font-bold text-white flex items-center gap-2"><Server size={18} className="text-theme"/> Default Server</h2>
                                 <button onClick={handleResetServers} className="text-xs text-theme hover:opacity-80 font-bold transition-opacity">Reset to Default</button>
                             </div>
-                            
                             {servers.length > 0 && (
                                 <div className="space-y-2 mb-6">
                                     <p className="text-xs text-gray-500 mb-2">Tap a server below to set it as your default for all playback.</p>
@@ -338,15 +331,12 @@ const ProfileView = () => {
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 {isSelected && <Check size={18} className="text-theme"/>}
-                                                <button onClick={(e) => { e.stopPropagation(); handleRemoveServer(server.id); }} className="p-1.5 bg-red-900/40 hover:bg-red-600 text-red-500 hover:text-white rounded transition-colors flex-shrink-0">
-                                                    <Trash2 size={14}/>
-                                                </button>
+                                                <button onClick={(e) => { e.stopPropagation(); handleRemoveServer(server.id); }} className="p-1.5 bg-red-900/40 hover:bg-red-600 text-red-500 hover:text-white rounded transition-colors flex-shrink-0"><Trash2 size={14}/></button>
                                             </div>
                                         </div>
                                     )})}
                                 </div>
                             )}
-
                             <div className="space-y-3 border-t border-gray-800 pt-4">
                                 <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Add Custom Server</h3>
                                 <input type="text" placeholder="Server Name" value={customServerName} onChange={e => setCustomServerName(e.target.value)} className="w-full bg-[#2b2b2b] px-3 py-2 rounded outline-none text-sm" />
@@ -355,26 +345,16 @@ const ProfileView = () => {
                             </div>
                         </div>
 
-                        {/* ADVANCED */}
                         <div className="bg-[#181818] p-4 rounded-xl border border-gray-800 shadow-sm space-y-6">
                             <div className="flex justify-between items-center">
-                                <div>
-                                    <span className="font-bold text-sm block text-white">Safe Search (+18)</span>
-                                    <span className="text-xs text-gray-400">Hide adult content in search results.</span>
-                                </div>
-                                <button onClick={() => setHideAdult(!hideAdult)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${hideAdult ? 'bg-theme' : 'bg-gray-600'}`}>
-                                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hideAdult ? 'translate-x-6' : 'translate-x-1'}`} />
-                                </button>
+                                <div><span className="font-bold text-sm block text-white">Safe Search (+18)</span><span className="text-xs text-gray-400">Hide adult content in search results.</span></div>
+                                <button onClick={() => setHideAdult(!hideAdult)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${hideAdult ? 'bg-theme' : 'bg-gray-600'}`}><span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hideAdult ? 'translate-x-6' : 'translate-x-1'}`} /></button>
                             </div>
-                            
                             <div>
                                 <label className="text-sm font-bold text-gray-300 mb-2 block">TMDB API Key</label>
                                 <input type="text" value={tmdbKey} onChange={e => setTmdbKey(e.target.value)} className="w-full bg-[#2b2b2b] px-3 py-2 rounded outline-none font-mono text-sm text-gray-300 border border-neutral-700" />
                             </div>
-
-                            <button onClick={() => { if(window.confirm("Are you sure? This cannot be undone.")){ setHistoryList([]); setWatchedEpisodes({}); }}} className="w-full bg-red-600/20 hover:bg-red-600/30 text-red-500 py-3 rounded-xl font-bold border border-red-500/20 transition-colors">
-                                Wipe All History & Stats Data
-                            </button>
+                            <button onClick={() => { if(window.confirm("Are you sure? This cannot be undone.")){ setHistoryList([]); setWatchedEpisodes({}); }}} className="w-full bg-red-600/20 hover:bg-red-600/30 text-red-500 py-3 rounded-xl font-bold border border-red-500/20 transition-colors">Wipe All History & Stats Data</button>
                         </div>
                     </div>
                 )}
