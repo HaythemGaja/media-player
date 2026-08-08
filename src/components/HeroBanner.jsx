@@ -8,27 +8,51 @@ const HeroBanner = ({ type }) => {
     const [items, setItems] = useState([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [touchStartX, setTouchStartX] = useState(null);
+    const [error, setError] = useState(false);
     
     useEffect(() => {
         let endpoint = `/trending/${type}/day`;
-        if (favoriteGenre) { endpoint = `/discover/${type}?with_genres=${favoriteGenre}&sort_by=popularity.desc`; }
+        
+        // If the user has a watch history, fetch personalized recommendations
+        if (favoriteGenre) { 
+            endpoint = `/discover/${type}?with_genres=${favoriteGenre}&sort_by=popularity.desc`; 
+        }
 
-        fetch(`https://api.themoviedb.org/3${endpoint}?api_key=${tmdbKey}&language=${dbLanguage}`)
-            .then(res => res.json()).then(data => {
-                const validList = (data.results || []).filter(i => (hideAdult ? !i.adult : true) && i.backdrop_path && i.overview).slice(0, 10);
+        // FIX: Ensure we use '&' if the endpoint already contains a '?' for query parameters
+        const separator = endpoint.includes('?') ? '&' : '?';
+        const fetchUrl = `https://api.themoviedb.org/3${endpoint}${separator}api_key=${tmdbKey}&language=${dbLanguage}`;
+
+        fetch(fetchUrl)
+            .then(res => {
+                if (!res.ok) throw new Error("TMDB API Error");
+                return res.json();
+            })
+            .then(data => {
+                const validList = (data.results || [])
+                    .filter(i => (hideAdult ? !i.adult : true) && i.backdrop_path && i.overview)
+                    .slice(0, 10);
+                
                 setItems(validList);
+                setError(false);
+            })
+            .catch(err => {
+                console.error("Hero Banner failed to load:", err);
+                setError(true);
             });
+            
     }, [type, tmdbKey, dbLanguage, hideAdult, favoriteGenre]);
 
     const nextSlide = useCallback(() => setCurrentIndex(p => (p + 1) % items.length), [items.length]);
     const prevSlide = useCallback(() => setCurrentIndex(p => (p - 1 + items.length) % items.length), [items.length]);
 
+    // Auto-rotate every 5 seconds
     useEffect(() => {
         if (items.length <= 1) return;
         const timer = setInterval(nextSlide, 5000); 
         return () => clearInterval(timer);
     }, [items, nextSlide]);
 
+    // Drag / Swipe Logic
     const handleDragStart = (e) => setTouchStartX(e.type.includes('mouse') ? e.pageX : e.touches[0].clientX);
     const handleDragEnd = (e) => {
         if (touchStartX === null) return;
@@ -39,6 +63,7 @@ const HeroBanner = ({ type }) => {
         setTouchStartX(null);
     };
 
+    if (error) return <div className="h-[38vh] md:h-[45vh] w-full bg-neutral-900 flex items-center justify-center text-gray-500 text-xs">Unable to load recommendations.</div>;
     if (items.length === 0) return <div className="h-[38vh] md:h-[45vh] w-full bg-neutral-900 animate-pulse"></div>;
     
     const heroItem = items[currentIndex];
@@ -63,6 +88,7 @@ const HeroBanner = ({ type }) => {
                         src={`https://image.tmdb.org/t/p/original${item.backdrop_path || item.poster_path}`} 
                         className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${index === currentIndex ? 'opacity-100' : 'opacity-0'}`} 
                         draggable="false"
+                        alt={item.title || item.name}
                     />
                 ))}
                 <div className="absolute inset-0 hero-gradient"></div>
