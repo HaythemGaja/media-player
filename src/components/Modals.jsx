@@ -1,11 +1,8 @@
 const { useState, useEffect, useContext, useMemo } = React;
 const { X, ArrowLeft, ExternalLink, Play, Film, User, Plus, Check, ListPlus, CheckCircle2, Circle, PlayCircle, ChevronDown, Settings, Server, Star, Cast } = window.LucideIcons;
-const { AppContext, LoadingSpinner } = window.UIP;
 
-// ---------------------------------------------------------
-// DETAILS MODAL
-// ---------------------------------------------------------
 const DetailsModal = ({ media, onClose }) => {
+    const { AppContext, LoadingSpinner } = window.UIP;
     const { tmdbKey, dbLanguage, watchedEpisodes, markEpisodeWatched, favorites, toggleFavorite, customLists, toggleItemInList, launchPlayer, isRTL } = useContext(AppContext);
     
     const [details, setDetails] = useState(null); 
@@ -167,11 +164,10 @@ const DetailsModal = ({ media, onClose }) => {
     );
 };
 
-// ---------------------------------------------------------
-// PLAYER OVERLAY (With Next Ep & Cast Buttons)
-// ---------------------------------------------------------
 const PlayerOverlay = () => {
+    const { AppContext, LoadingSpinner } = window.UIP;
     const { selectedServerId, setSelectedServerId, servers, activePlayerMedia, setActivePlayerMedia, handleNextEpisode } = useContext(AppContext);
+    
     const [iframeLoaded, setIframeLoaded] = useState(false);
     const [showServerMenu, setShowServerMenu] = useState(false);
     
@@ -222,10 +218,7 @@ const PlayerOverlay = () => {
                     </span>
                     
                     <div className="flex items-center gap-2 flex-shrink-0 w-full sm:w-auto justify-end">
-                        
-                        <button onClick={handleCast} className="p-2 rounded-full bg-neutral-900/80 hover:bg-neutral-800 transition-colors text-gray-300 hover:text-white" title="Cast to TV">
-                            <Cast size={18} />
-                        </button>
+                        <button onClick={handleCast} className="p-2 rounded-full bg-neutral-900/80 hover:bg-neutral-800 transition-colors text-gray-300 hover:text-white" title="Cast to TV"><Cast size={18} /></button>
 
                         {activePlayerMedia.type === 'tv' && (
                             <button onClick={handleNextEpisode} className="flex items-center gap-1.5 text-gray-300 hover:text-white py-1.5 px-3 rounded-full bg-neutral-900/80 hover:bg-neutral-800 border border-neutral-700 transition-colors">
@@ -258,18 +251,12 @@ const PlayerOverlay = () => {
                             )}
                         </div>
 
-                        <button onClick={closePlayer} className="text-gray-400 hover:text-white p-1.5 rounded-full bg-neutral-900/80 hover:bg-red-600 transition-colors" title="Close">
-                            <X size={24} />
-                        </button>
+                        <button onClick={closePlayer} className="text-gray-400 hover:text-white p-1.5 rounded-full bg-neutral-900/80 hover:bg-red-600 transition-colors" title="Close"><X size={24} /></button>
                     </div>
                 </div>
 
                 <div className="relative w-full aspect-video bg-neutral-950 rounded-xl overflow-hidden shadow-2xl border border-neutral-800 flex items-center justify-center">
-                    {!iframeLoaded && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center z-0 bg-neutral-900">
-                            <LoadingSpinner />
-                        </div>
-                    )}
+                    {!iframeLoaded && <div className="absolute inset-0 flex flex-col items-center justify-center z-0 bg-neutral-900"><LoadingSpinner /></div>}
                     <iframe 
                         src={activeUrl} 
                         className={`absolute inset-0 w-full h-full border-0 z-10 transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
