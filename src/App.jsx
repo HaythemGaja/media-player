@@ -34,7 +34,7 @@ const App = () => {
     const [customLists, setCustomLists] = useState(() => { try { return JSON.parse(localStorage.getItem('vaCustomLists')) || []; } catch(e) { return []; } });
     const [hideAdult, setHideAdult] = useState(() => { try { const saved = localStorage.getItem('vaHideAdult'); return saved !== null ? JSON.parse(saved) : true; } catch(e) { return true; } });
 
-    // UI State
+    // UI State (Defaults to 'movies' because we deleted the 'home' tab)
     const [activeTab, setActiveTab] = useState('movies'); 
     const [seeAllConfig, setSeeAllConfig] = useState(null); 
     const [selectedMedia, setSelectedMedia] = useState(null); 
@@ -49,7 +49,6 @@ const App = () => {
         document.documentElement.style.setProperty('--theme-light', appTheme.light);
         localStorage.setItem('vaTheme', JSON.stringify(appTheme));
         
-        // Update splash screen if it still exists
         const loadCore = document.getElementById('loading-core');
         if(loadCore) { loadCore.style.backgroundColor = appTheme.color; }
         const loadSpinner = document.getElementById('loading-spinner');
@@ -67,7 +66,6 @@ const App = () => {
     useEffect(() => localStorage.setItem('vaLanguage', dbLanguage), [dbLanguage]);
     useEffect(() => localStorage.setItem('vaServers', JSON.stringify(servers)), [servers]);
 
-    // Calculate Favorite Genre for Recommendations
     const favoriteGenre = useMemo(() => {
         const counts = {};
         historyList.forEach(item => { if (item.genres) item.genres.forEach(g => { counts[g] = (counts[g] || 0) + 1; }); });
@@ -75,7 +73,6 @@ const App = () => {
         return sorted.length > 0 ? sorted[0][0] : null;
     }, [historyList]);
 
-    // Actions
     const openDetails = (media) => setSelectedMedia(media);
     const closeDetails = () => setSelectedMedia(null);
     
@@ -113,7 +110,6 @@ const App = () => {
         closeDetails();
     };
 
-    // MAGIC: NEXT EPISODE LOGIC
     const handleNextEpisode = () => {
         if (!activePlayerMedia || activePlayerMedia.type !== 'tv') return;
         const nextEpNum = parseInt(activePlayerMedia.episode) + 1;
@@ -121,7 +117,6 @@ const App = () => {
         markEpisodeWatched(activePlayerMedia.tmdbId, activePlayerMedia.season, nextEpNum, true);
         setActivePlayerMedia(prev => ({ ...prev, episode: nextEpNum }));
         
-        // Push to history securely by finding the parent show
         const histId = `${activePlayerMedia.tmdbId}-${activePlayerMedia.season}-${nextEpNum}`;
         setHistoryList(prev => {
             const parentShow = prev.find(h => h.id === activePlayerMedia.tmdbId);
