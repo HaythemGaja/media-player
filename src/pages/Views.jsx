@@ -2,20 +2,6 @@ const { useState, useEffect, useContext, useMemo } = React;
 const { Search, X, PlayCircle, Heart, Plus, Trash2, Share2, Clock, PieChart, BarChart2, History, Play, Bell, Server, User, Filter, Settings } = window.LucideIcons;
 const { AppContext, HeroBanner, NewEpisodesRow, ContinueWatchingRow, MediaRow, FilteredGridView, ROW_CONFIGS, GENRE_MAP, DEFAULT_SERVERS } = window.UIP;
 
-const HomeView = () => {
-    const { setSeeAllConfig } = useContext(AppContext);
-    return (
-        <div className="pb-24 animate-in fade-in duration-500">
-            <HeroBanner endpoint="/trending/all/day" />
-            <div className="mt-[-80px] relative z-10">
-                <NewEpisodesRow />
-                <ContinueWatchingRow filterType="all" />
-                {ROW_CONFIGS.home.map(row => <MediaRow key={row.title} title={row.title} url={row.url} onSeeAll={setSeeAllConfig} />)}
-            </div>
-        </div>
-    );
-};
-
 const MoviesView = () => {
     const { setSeeAllConfig } = useContext(AppContext);
     return (
@@ -35,6 +21,7 @@ const TvView = () => {
         <div className="pb-24 animate-in fade-in duration-500 relative">
             <HeroBanner endpoint="/trending/tv/day" />
             <div className="mt-[-80px] relative z-10">
+                <NewEpisodesRow />
                 <ContinueWatchingRow filterType="tv" />
                 {ROW_CONFIGS.tv.map(row => <MediaRow key={row.title} title={row.title} url={row.url} onSeeAll={setSeeAllConfig} />)}
             </div>
@@ -370,7 +357,6 @@ const ProfileView = () => {
     );
 };
 
-window.UIP.HomeView = HomeView;
 window.UIP.MoviesView = MoviesView;
 window.UIP.TvView = TvView;
 window.UIP.SearchView = SearchView;
