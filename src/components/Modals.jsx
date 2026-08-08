@@ -1,5 +1,4 @@
 const { useState, useEffect, useContext, useMemo } = React;
-// Import all required icons
 const { X, ArrowLeft, ExternalLink, Play, Film, Clock, User, Plus, Check, ListPlus, CheckCircle2, Circle, PlayCircle, ChevronDown, Cast, Globe, CheckCheck, Copy, Star } = window.LucideIcons;
 const { AppContext, LoadingSpinner } = window.UIP;
 
@@ -7,20 +6,17 @@ const { AppContext, LoadingSpinner } = window.UIP;
 // DETAILS MODAL (The large popup when you click a movie/show)
 // ---------------------------------------------------------
 const DetailsModal = ({ media, onClose }) => {
-    // Bring in functions and state from the main App Brain (App.jsx)
     const { tmdbKey, dbLanguage, watchedEpisodes, markEpisodeWatched, favorites, toggleFavorite, customLists, toggleItemInList, launchPlayer, isRTL } = useContext(AppContext);
     
-    // Local State for this specific modal
-    const [details, setDetails] = useState(null); // Holds extra TMDB data (cast, trailers)
-    const [episodes, setEpisodes] = useState([]); // Holds TV episode lists
+    const [details, setDetails] = useState(null); 
+    const [episodes, setEpisodes] = useState([]); 
     const [season, setSeason] = useState(1);
     const [loading, setLoading] = useState(true);
     const [showTrailer, setShowTrailer] = useState(false); 
-    const [showListMenu, setShowListMenu] = useState(false); // Controls the "Add to List" dropdown
+    const [showListMenu, setShowListMenu] = useState(false); 
 
     const type = media.media_type || media.Type || (media.name ? 'tv' : 'movie');
 
-    // 1. Fetch deep details from TMDB when modal opens
     useEffect(() => {
         setLoading(true);
         fetch(`https://api.themoviedb.org/3/${type}/${media.id}?api_key=${tmdbKey}&language=${dbLanguage}&append_to_response=external_ids,credits,videos`)
@@ -32,7 +28,6 @@ const DetailsModal = ({ media, onClose }) => {
             });
     }, [media.id, type, tmdbKey, dbLanguage]);
 
-    // 2. Fetch specific TV episodes if it is a TV show
     useEffect(() => {
         if (type === 'tv' && details) {
             setLoading(true);
@@ -40,26 +35,19 @@ const DetailsModal = ({ media, onClose }) => {
         }
     }, [season, details, media.id, tmdbKey, dbLanguage]);
 
-    // Show loading spinner until data is ready
     if (!details) return <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center"><LoadingSpinner/></div>;
     
-    // Check if this item exists in the user's favorites array
     const isFav = favorites.some(f => f.id === details.id);
     const showWatchedMap = watchedEpisodes[details.id] || {};
 
-    // Helper to find a YouTube trailer
     const videos = details.videos?.results || [];
     const trailer = videos.find(v => v.type === 'Trailer' && v.site === 'YouTube') || videos.find(v => v.site === 'YouTube');
 
     return (
         <div className="fixed inset-0 z-[60] bg-[#0f0f0f] overflow-y-auto hide-scrollbar animate-in slide-in-from-bottom-4" dir={isRTL ? 'rtl' : 'ltr'}>
-            
-            {/* Close Button */}
             <button onClick={onClose} className={`fixed top-4 ${isRTL ? 'left-4' : 'right-4'} z-[70] bg-black/60 p-3 rounded-full text-white hover:bg-black/80 backdrop-blur-md transition-all shadow-xl`}><X size={24} /></button>
             
             <div className="w-full max-w-6xl mx-auto bg-[#131313] min-h-screen shadow-2xl relative pb-20 border-x border-neutral-900">
-                
-                {/* Hero Header / Trailer Player */}
                 <div className="relative w-full aspect-video md:h-[500px] bg-black overflow-hidden">
                     {showTrailer && trailer ? (
                         <>
@@ -73,8 +61,6 @@ const DetailsModal = ({ media, onClose }) => {
                 </div>
 
                 <div className="p-4 sm:p-8 md:p-10 space-y-6">
-                    
-                    {/* Metadata tags (Rating, Year, Duration) */}
                     <div className="flex flex-wrap items-center gap-3 text-sm text-gray-400 font-medium">
                         <span className="text-green-500 font-bold">{Math.round((details.vote_average || 0) * 10)}% Match</span>
                         <span className="flex items-center gap-1 text-amber-400"><Star size={14} className="fill-amber-400"/> {details.vote_average ? details.vote_average.toFixed(1) : 'NR'}</span>
@@ -83,7 +69,6 @@ const DetailsModal = ({ media, onClose }) => {
                         {type === 'movie' && details.runtime && <span>{Math.floor(details.runtime/60)}h {details.runtime%60}m</span>}
                     </div>
 
-                    {/* Action Buttons (Play / Trailer) */}
                     <div className="flex gap-3 md:gap-4 max-w-xl">
                         <button onClick={() => launchPlayer(details, type === 'tv' ? season : null, type === 'tv' ? (episodes[0]?.episode_number || 1) : null, null, details)} className="flex-1 flex items-center justify-center gap-2 bg-white text-black py-3 md:py-4 rounded-xl font-bold md:text-lg hover:bg-gray-200 transition-colors shadow-lg">
                             <Play size={22} className="fill-black" /> {type === 'movie' ? 'Play Movie' : 'Start Watching'}
@@ -95,10 +80,8 @@ const DetailsModal = ({ media, onClose }) => {
                         )}
                     </div>
 
-                    {/* Synopsis */}
                     <p className="text-sm md:text-base text-gray-300 leading-relaxed max-w-4xl">{details.overview || 'No overview available.'}</p>
 
-                    {/* Cast List RESTORED */}
                     {details.credits?.cast?.length > 0 && (
                         <div className="mt-4 pt-2">
                             <h3 className="font-bold text-sm text-gray-300 mb-3">Cast</h3>
@@ -115,7 +98,6 @@ const DetailsModal = ({ media, onClose }) => {
                         </div>
                     )}
 
-                    {/* Watchlist & Custom Lists UI RESTORED */}
                     <div className="flex gap-6 mt-4 pb-4 border-b border-neutral-800 relative">
                         <button onClick={() => toggleFavorite(details)} className="flex flex-col items-center gap-2 text-gray-400 hover:text-white transition-colors">
                             {isFav ? <Check size={24} className="text-white"/> : <Plus size={24} />}
@@ -127,7 +109,6 @@ const DetailsModal = ({ media, onClose }) => {
                             <span className="text-[10px] uppercase font-bold tracking-wider">Add to List</span>
                         </button>
 
-                        {/* Dropdown Menu for saving to custom lists */}
                         {showListMenu && (
                             <>
                                 <div className="fixed inset-0 z-40" onClick={() => setShowListMenu(false)}></div>
@@ -147,7 +128,6 @@ const DetailsModal = ({ media, onClose }) => {
                         )}
                     </div>
 
-                    {/* TV Show Episode List */}
                     {type === 'tv' && (
                         <div className="mt-6">
                             <div className="flex items-center justify-between mb-6">
@@ -162,16 +142,13 @@ const DetailsModal = ({ media, onClose }) => {
                                         const isEpWatched = showWatchedMap[season]?.includes(ep.episode_number);
                                         return (
                                         <div key={ep.id} className="flex gap-4 p-3 rounded-xl group hover:bg-neutral-800/80 transition-colors relative">
-                                            {/* Episode Thumbnail */}
                                             <div onClick={() => launchPlayer(details, season, ep.episode_number, ep.name, details)} className="cursor-pointer relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-900 shadow-md">
                                                 {ep.still_path && <img src={`https://image.tmdb.org/t/p/w300${ep.still_path}`} className={`w-full h-full object-cover opacity-80 group-hover:opacity-100 ${isEpWatched ? 'opacity-40' : ''}`} />}
                                                 <div className="absolute inset-0 flex items-center justify-center"><PlayCircle size={32} className="text-white opacity-0 group-hover:opacity-100 transition-all transform scale-75 group-hover:scale-100" /></div>
                                             </div>
-                                            {/* Episode Meta */}
                                             <div className="flex flex-col justify-center flex-grow min-w-0">
                                                 <div className="flex justify-between items-start">
                                                     <span onClick={() => launchPlayer(details, season, ep.episode_number, ep.name, details)} className={`text-sm md:text-base font-bold line-clamp-1 cursor-pointer text-white ${isEpWatched ? 'text-gray-500' : ''}`}>{ep.episode_number}. {ep.name}</span>
-                                                    {/* Mark as Watched Toggle */}
                                                     <button onClick={() => markEpisodeWatched(details.id, season, ep.episode_number, !isEpWatched)} className="text-gray-500 hover:text-white p-1 ml-2 transition-colors">
                                                         {isEpWatched ? <CheckCircle2 size={20} className="text-green-500"/> : <Circle size={20} />}
                                                     </button>
@@ -192,30 +169,100 @@ const DetailsModal = ({ media, onClose }) => {
 };
 
 // ---------------------------------------------------------
-// PLAYER OVERLAY (The Video Player)
+// PLAYER OVERLAY (Ad-Free Iframe Implementation)
 // ---------------------------------------------------------
 const PlayerOverlay = () => {
     const { selectedServerId, servers, activePlayerMedia, setActivePlayerMedia } = useContext(AppContext);
+    const [iframeLoaded, setIframeLoaded] = useState(false);
     
+    // 1. Listen for the Escape Key to close the player
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') setActivePlayerMedia(null);
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [setActivePlayerMedia]);
+
     if (!activePlayerMedia) return null;
     
-    // Process server URL formatting template
+    // 2. Build the final URL based on the selected server
     const activeUrl = useMemo(() => {
         const server = servers.find(s => s.id === selectedServerId) || servers[0];
-        let formatted = server.urlTemplate.replace(/\{type\}/g, activePlayerMedia.type).replace(/\{tmdb\}/g, activePlayerMedia.tmdbId).replace(/\{imdb\}/g, activePlayerMedia.imdbId || activePlayerMedia.tmdbId);
-        if (activePlayerMedia.type === 'tv' || activePlayerMedia.type === 'series') return formatted.replace(/\{s\}/g, activePlayerMedia.season || '').replace(/\{e\}/g, activePlayerMedia.episode || '');
+        let formatted = server.urlTemplate
+            .replace(/\{type\}/g, activePlayerMedia.type)
+            .replace(/\{tmdb\}/g, activePlayerMedia.tmdbId)
+            .replace(/\{imdb\}/g, activePlayerMedia.imdbId || activePlayerMedia.tmdbId);
+            
+        if (activePlayerMedia.type === 'tv' || activePlayerMedia.type === 'series') {
+            return formatted.replace(/\{s\}/g, activePlayerMedia.season || '').replace(/\{e\}/g, activePlayerMedia.episode || '');
+        }
+        
         return formatted.replace(/\/\{s\}\/\{e\}/g, '').replace(/[?&](s|season)=\{s\}&(e|episode)=\{e\}/g, '').replace(/-\{s\}-\{e\}/g, '').replace(/\{s\}/g, '').replace(/\{e\}/g, '').replace(/[?&]$/, '');
     }, [activePlayerMedia, selectedServerId, servers]);
 
+    const closePlayer = () => setActivePlayerMedia(null);
+
     return (
-        <div className="fixed inset-0 z-[100] bg-black flex flex-col animate-in fade-in">
-            <div className="flex items-center p-4 bg-gradient-to-b from-black/80 to-transparent absolute top-0 left-0 right-0 z-30 pointer-events-none">
-                <button onClick={() => setActivePlayerMedia(null)} className="pointer-events-auto text-white hover:text-gray-300 p-1 mr-4 bg-black/50 rounded-full"><ChevronDown size={28} className="rotate-90"/></button>
-                <span className="font-bold text-white text-sm sm:text-base line-clamp-1 drop-shadow-md">{activePlayerMedia.title}</span>
-            </div>
-            <div className="flex-grow flex flex-col items-center justify-center bg-black pt-14 pb-4 px-0 sm:px-4">
-                <div className="w-full aspect-video max-h-[75vh] max-w-6xl mx-auto rounded-lg overflow-hidden shadow-2xl relative bg-neutral-950">
-                    <iframe src={activeUrl} className="absolute inset-0 w-full h-full border-0" allowFullScreen></iframe>
+        // Overlay container. Clicking this black background closes the player.
+        <div 
+            className="fixed inset-0 z-[100] bg-black/95 flex flex-col justify-center items-center animate-in fade-in"
+            onClick={closePlayer}
+        >
+            {/* The actual video player wrapper. stopPropagation prevents closing when clicking the video */}
+            <div 
+                className="relative w-full max-w-5xl mx-auto flex flex-col"
+                onClick={e => e.stopPropagation()}
+            >
+                {/* Header / Close Button */}
+                <div className="flex items-center justify-between pb-4 px-4">
+                    <span className="font-bold text-white text-sm sm:text-base line-clamp-1 drop-shadow-md">
+                        {activePlayerMedia.title}
+                        {activePlayerMedia.type === 'tv' && ` - S${activePlayerMedia.season} E${activePlayerMedia.episode}`}
+                    </span>
+                    <button 
+                        onClick={closePlayer} 
+                        className="text-gray-400 hover:text-white p-2 rounded-full bg-neutral-900/50 hover:bg-neutral-800 transition-colors"
+                        title="Close (Esc)"
+                    >
+                        <X size={24} />
+                    </button>
+                </div>
+
+                {/* Video Container */}
+                <div className="relative w-full aspect-video bg-neutral-950 rounded-xl overflow-hidden shadow-2xl border border-neutral-800 flex items-center justify-center">
+                    
+                    {/* Native Spinner shown while iframe loads */}
+                    {!iframeLoaded && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center z-0 bg-neutral-900">
+                            <LoadingSpinner />
+                            <span className="text-xs text-gray-500 font-mono mt-2">Loading Server...</span>
+                        </div>
+                    )}
+
+                    {/* Highly restrictive iframe logic injected here */}
+                    <iframe 
+                        src={activeUrl} 
+                        className={`absolute inset-0 w-full h-full border-0 z-10 transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
+                        allow="autoplay *; fullscreen *; encrypted-media *"
+                        referrerPolicy="origin"
+                        loading="eager"
+                        allowFullScreen
+                        onLoad={() => setIframeLoaded(true)}
+                    ></iframe>
+                </div>
+
+                {/* Footer Fallback Link */}
+                <div className="pt-6 text-center text-sm text-gray-500 font-medium">
+                    Having trouble? {' '}
+                    <a 
+                        href={activeUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="text-indigo-400 hover:text-indigo-300 hover:underline inline-flex items-center gap-1 transition-colors"
+                    >
+                        Open in new tab <ExternalLink size={14} />
+                    </a>
                 </div>
             </div>
         </div>
