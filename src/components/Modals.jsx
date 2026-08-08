@@ -1,5 +1,5 @@
 const { useState, useEffect, useContext, useMemo } = React;
-const { X, ArrowLeft, ExternalLink, Play, Film, User, Plus, Check, ListPlus, CheckCircle2, Circle, PlayCircle, ChevronDown, Settings, Server, Star, Cast } = window.LucideIcons;
+const { X, ArrowLeft, ExternalLink, Play, Film, User, Plus, Check, ListPlus, CheckCircle2, Circle, PlayCircle, ChevronDown, Settings, Server, Star, Cast, Calendar, Lock } = window.LucideIcons;
 
 const DetailsModal = ({ media, onClose }) => {
     const { AppContext, LoadingSpinner } = window.UIP;
@@ -95,8 +95,8 @@ const DetailsModal = ({ media, onClose }) => {
                     )}
 
                     <div className="flex gap-6 mt-4 pb-4 border-b border-neutral-800 relative">
-                        <button onClick={() => toggleFavorite(details)} className="flex flex-col items-center gap-2 text-gray-400 hover:text-white transition-colors">
-                            {isFav ? <Check size={24} className="text-white"/> : <Plus size={24} />}
+                        <button onClick={() => toggleFavorite(details)} className="flex flex-col items-center gap-2 text-gray-400 hover:text-theme transition-colors">
+                            {isFav ? <Check size={24} className="text-theme"/> : <Plus size={24} />}
                             <span className="text-[10px] uppercase font-bold tracking-wider">Watchlist</span>
                         </button>
                         
@@ -128,7 +128,7 @@ const DetailsModal = ({ media, onClose }) => {
                         <div className="mt-6">
                             <div className="flex items-center justify-between mb-6">
                                 <h3 className="font-bold text-xl text-white">Episodes</h3>
-                                <select value={season} onChange={(e) => setSeason(e.target.value)} className="bg-neutral-800 text-white rounded-lg px-4 py-2 outline-none">
+                                <select value={season} onChange={(e) => setSeason(e.target.value)} className="bg-neutral-800 text-white rounded-lg px-4 py-2 outline-none border border-neutral-700 focus:border-theme">
                                     {(details.seasons || []).filter(s => s.season_number > 0).map(s => <option key={s.season_number} value={s.season_number}>Season {s.season_number}</option>)}
                                 </select>
                             </div>
@@ -136,21 +136,41 @@ const DetailsModal = ({ media, onClose }) => {
                                 <div className="space-y-4">
                                     {episodes.map(ep => {
                                         const isEpWatched = showWatchedMap[season]?.includes(ep.episode_number);
+                                        
+                                        // TV Time Logic: Determine if episode is in the future
+                                        const airDate = new Date(ep.air_date);
+                                        const isFuture = ep.air_date && airDate > new Date();
+                                        const daysUntil = isFuture ? Math.ceil((airDate - new Date()) / (1000 * 60 * 60 * 24)) : 0;
+
                                         return (
-                                        <div key={ep.id} className="flex gap-4 p-3 rounded-xl group hover:bg-neutral-800/80 transition-colors relative">
-                                            <div onClick={() => launchPlayer(details, season, ep.episode_number, ep.name, details)} className="cursor-pointer relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-900 shadow-md">
-                                                {ep.still_path && <img src={`https://image.tmdb.org/t/p/w300${ep.still_path}`} className={`w-full h-full object-cover opacity-80 group-hover:opacity-100 ${isEpWatched ? 'opacity-40' : ''}`} />}
-                                                <div className="absolute inset-0 flex items-center justify-center"><PlayCircle size={32} className="text-white opacity-0 group-hover:opacity-100 transition-all transform scale-75 group-hover:scale-100" /></div>
+                                        <div key={ep.id} className="flex gap-4 p-3 rounded-xl group hover:bg-neutral-800/80 transition-colors relative border border-transparent hover:border-neutral-800">
+                                            <div onClick={() => !isFuture && launchPlayer(details, season, ep.episode_number, ep.name, details)} className={`relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-900 shadow-md flex-shrink-0 ${!isFuture ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+                                                {ep.still_path && <img src={`https://image.tmdb.org/t/p/w300${ep.still_path}`} className={`w-full h-full object-cover transition-opacity duration-300 ${isEpWatched ? 'opacity-30' : (isFuture ? 'opacity-40' : 'opacity-80 group-hover:opacity-100')}`} />}
+                                                
+                                                {!isFuture ? (
+                                                    <div className="absolute inset-0 flex items-center justify-center"><PlayCircle size={32} className="text-white opacity-0 group-hover:opacity-100 transition-all transform scale-75 group-hover:scale-100" /></div>
+                                                ) : (
+                                                    <div className="absolute inset-0 flex items-center justify-center bg-black/40"><Lock size={28} className="text-gray-400" /></div>
+                                                )}
                                             </div>
+
                                             <div className="flex flex-col justify-center flex-grow min-w-0">
                                                 <div className="flex justify-between items-start">
-                                                    <span onClick={() => launchPlayer(details, season, ep.episode_number, ep.name, details)} className={`text-sm md:text-base font-bold line-clamp-1 cursor-pointer text-white ${isEpWatched ? 'text-gray-500' : ''}`}>{ep.episode_number}. {ep.name}</span>
-                                                    <button onClick={() => markEpisodeWatched(details.id, season, ep.episode_number, !isEpWatched)} className="text-gray-500 hover:text-white p-1 ml-2 transition-colors">
-                                                        {isEpWatched ? <CheckCircle2 size={20} className="text-green-500"/> : <Circle size={20} />}
-                                                    </button>
+                                                    <span onClick={() => !isFuture && launchPlayer(details, season, ep.episode_number, ep.name, details)} className={`text-sm md:text-base font-bold line-clamp-1 ${!isFuture ? 'cursor-pointer hover:underline text-white' : 'text-gray-500'} ${isEpWatched ? 'text-gray-500' : ''}`}>
+                                                        {ep.episode_number}. {ep.name}
+                                                    </span>
+                                                    {!isFuture && (
+                                                        <button onClick={() => markEpisodeWatched(details.id, season, ep.episode_number, !isEpWatched)} className="text-gray-500 hover:text-white p-1 ml-2 transition-colors">
+                                                            {isEpWatched ? <CheckCircle2 size={20} className="text-green-500"/> : <Circle size={20} />}
+                                                        </button>
+                                                    )}
                                                 </div>
-                                                <p className="text-[10px] font-bold text-theme mt-1">Aired: {ep.air_date ? new Date(ep.air_date).toLocaleDateString() : 'TBA'}</p>
-                                                <p className="text-xs md:text-sm line-clamp-2 text-gray-400 mt-1">{ep.overview}</p>
+                                                <p className="text-[10px] font-bold text-theme mt-1 uppercase tracking-wide">
+                                                    {isFuture ? `AIRS IN ${daysUntil} DAYS (${airDate.toLocaleDateString()})` : `Aired: ${ep.air_date ? airDate.toLocaleDateString() : 'TBA'}`}
+                                                </p>
+                                                <p className={`text-xs md:text-sm line-clamp-2 mt-1 leading-relaxed ${isEpWatched || isFuture ? 'text-gray-600' : 'text-gray-400'}`}>
+                                                    {ep.overview || (isFuture ? 'Synopsis will be revealed after airing.' : 'No synopsis available.')}
+                                                </p>
                                             </div>
                                         </div>
                                     )})}
