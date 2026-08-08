@@ -1,5 +1,5 @@
 const { useState, useEffect, useContext, useMemo } = React;
-const { Search, X, PlayCircle, Heart, Plus, Trash2, Share2, Clock, PieChart, BarChart2, History, Play, Bell, Server, User, Filter, Settings, Check } = window.LucideIcons;
+const { Search, X, PlayCircle, Heart, Plus, Trash2, Share2, Clock, PieChart, BarChart2, History, Play, Bell, Server, User, Filter, Settings, Check, Calendar, CalendarDays } = window.LucideIcons;
 
 const MoviesView = () => {
     const { AppContext, HeroBanner, ContinueWatchingRow, MediaRow, ROW_CONFIGS } = window.UIP;
@@ -64,6 +64,62 @@ const SearchView = () => {
     );
 };
 
+// --- TV TIME SCHEDULE VIEW ---
+const ScheduleView = () => {
+    const { AppContext, LoadingSpinner } = window.UIP;
+    const { upcomingEpisodes, loadingNotifications, openDetails } = useContext(AppContext);
+
+    return (
+        <div className="pt-12 pb-24 px-4 max-w-3xl mx-auto min-h-screen animate-in fade-in">
+            <h1 className="text-2xl font-extrabold mb-2 flex items-center gap-2 text-white"><CalendarDays size={28} className="text-theme"/> Upcoming Schedule</h1>
+            <p className="text-sm text-gray-400 mb-8">Keep track of when your favorite shows return.</p>
+
+            {loadingNotifications ? <LoadingSpinner /> : upcomingEpisodes.length === 0 ? (
+                <div className="text-center py-12 text-gray-500 bg-[#181818] rounded-xl border border-gray-800 shadow-md">
+                    <Calendar size={32} className="mx-auto mb-3 opacity-20" />
+                    <p>No upcoming episodes found for your shows.</p>
+                </div>
+            ) : (
+                <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-neutral-800 before:to-transparent">
+                    {upcomingEpisodes.map(ep => {
+                        const airDate = new Date(ep.nextEpInfo.air_date);
+                        const daysUntil = Math.ceil((airDate - new Date()) / (1000 * 60 * 60 * 24));
+                        const isToday = daysUntil === 0;
+
+                        return (
+                            <div key={ep.id} onClick={() => openDetails(ep)} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active cursor-pointer">
+                                {/* Timeline Dot */}
+                                <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-[#0f0f0f] ${isToday ? 'bg-theme shadow-[0_0_15px_var(--theme-color)]' : 'bg-neutral-800'} text-white shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10 transition-transform group-hover:scale-110`}>
+                                    {isToday ? <Play size={16} className="fill-white"/> : <Calendar size={16}/>}
+                                </div>
+                                
+                                {/* Card Content */}
+                                <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl bg-[#181818] border border-gray-800 shadow-lg group-hover:border-theme/50 transition-colors">
+                                    <div className="flex gap-4">
+                                        <div className="w-16 aspect-[2/3] flex-shrink-0 bg-neutral-900 rounded overflow-hidden shadow-inner">
+                                            {ep.Poster && <img src={ep.Poster} className="w-full h-full object-cover"/>}
+                                        </div>
+                                        <div className="flex flex-col justify-center min-w-0">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${isToday ? 'bg-theme text-white' : 'bg-neutral-800 text-gray-300'}`}>
+                                                    {isToday ? 'Airs Today' : `In ${daysUntil} Days`}
+                                                </span>
+                                            </div>
+                                            <h3 className="font-bold text-base text-white line-clamp-1">{ep.Title}</h3>
+                                            <p className="text-xs font-medium text-theme">S{ep.nextEpInfo.season_number} E{ep.nextEpInfo.episode_number}</p>
+                                            <p className="text-[10px] text-gray-500 mt-1 font-mono">{airDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+};
+
 const ProfileView = () => {
     const { AppContext, GENRE_MAP, DEFAULT_SERVERS } = window.UIP;
     const { 
@@ -77,23 +133,18 @@ const ProfileView = () => {
     const [newListMode, setNewListMode] = useState(false);
     const [newListName, setNewListName] = useState('');
     const [showNotif, setShowNotif] = useState(false);
-    
     const [customServerName, setCustomServerName] = useState('');
     const [customServerUrl, setCustomServerUrl] = useState('');
 
     const stats = useMemo(() => {
-        let totalMinutes = 0;
-        let typeCount = { tv: 0, movie: 0 };
-        let genres = {};
+        let totalMinutes = 0; let typeCount = { tv: 0, movie: 0 }; let genres = {};
         historyList.forEach(item => {
             totalMinutes += item.runtime || (item.Type === 'movie' ? 120 : 45);
             typeCount[item.Type] = (typeCount[item.Type] || 0) + 1;
             if (item.genres) item.genres.forEach(g => { genres[g] = (genres[g] || 0) + 1; });
         });
-        const totalHours = Math.floor(totalMinutes / 60);
-        const totalDays = (totalHours / 24).toFixed(1);
         const topGenres = Object.entries(genres).sort((a,b) => b[1] - a[1]).slice(0, 3).map(g => GENRE_MAP[g[0]] || "Unknown");
-        return { totalHours, totalDays, typeCount, topGenres };
+        return { totalHours: Math.floor(totalMinutes / 60), totalDays: (Math.floor(totalMinutes / 60) / 24).toFixed(1), typeCount, topGenres };
     }, [historyList, GENRE_MAP]);
 
     const handleShareList = (list) => {
@@ -126,11 +177,6 @@ const ProfileView = () => {
             if (selectedServerId === id) setSelectedServerId(remaining.length > 0 ? remaining[0].id : '');
             return remaining;
         });
-    };
-
-    const handleResetServers = () => {
-        setServers(DEFAULT_SERVERS);
-        setSelectedServerId(DEFAULT_SERVERS[0].id);
     };
 
     return (
@@ -366,4 +412,5 @@ const ProfileView = () => {
 window.UIP.MoviesView = MoviesView;
 window.UIP.TvView = TvView;
 window.UIP.SearchView = SearchView;
+window.UIP.ScheduleView = ScheduleView;
 window.UIP.ProfileView = ProfileView;
