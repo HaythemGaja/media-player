@@ -22,11 +22,14 @@
 </head>
 <body class="bg-[#0f0f0f] text-white">
     <div id="root">
-        <!-- Sleek Splash Screen -->
+        <!-- New Sleek Loading Logo Splash Screen -->
         <div class="flex h-screen w-full items-center justify-center bg-[#0f0f0f]">
-            <div class="animate-pulse flex flex-col items-center">
-                <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center shadow-[0_0_40px_rgba(79,70,229,0.4)]">
-                    <svg class="w-10 h-10 text-white ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <div class="relative w-24 h-24 flex items-center justify-center">
+                <!-- Spinning outer ring -->
+                <div class="absolute inset-0 border-t-4 border-indigo-600 border-opacity-100 rounded-full animate-spin border-r-4 border-r-transparent border-b-4 border-b-transparent border-l-4 border-l-transparent"></div>
+                <!-- Static inner logo -->
+                <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center shadow-[0_0_30px_rgba(79,70,229,0.5)]">
+                    <svg class="w-8 h-8 text-white ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                 </div>
             </div>
         </div>
@@ -58,17 +61,16 @@
             try {
                 if (!window.Babel) throw new Error("Babel compiler missing.");
 
-                // 1. Fetch all files concurrently (Speeds up loading by 80%)
+                // Concurrently fetch all files
                 const fetchPromises = scripts.map(src => 
                     fetch(src).then(res => {
                         if (!res.ok) throw new Error(`HTTP Error ${res.status}: ${src}`);
                         return res.text().then(code => ({ src, code }));
                     })
                 );
-                
                 const files = await Promise.all(fetchPromises);
 
-                // 2. Compile and inject in strict order
+                // Compile and inject
                 for (const file of files) {
                     let compiledCode = file.code;
                     if (file.src.endsWith('.jsx')) {
