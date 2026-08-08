@@ -1,5 +1,5 @@
 const { useState, useEffect, useMemo, Component } = React;
-const { Film, Tv, Search, Settings } = window.LucideIcons;
+const { Film, Tv, Search, Settings, Calendar } = window.LucideIcons;
 
 class ErrorBoundary extends Component {
     constructor(props) { super(props); this.state = { hasError: false, errorMsg: '' }; }
@@ -18,8 +18,7 @@ const THEMES = [
 ];
 
 const App = () => {
-    // LATE BINDING: Prevents Error 130 by grabbing views only when App mounts
-    const { AppContext, MoviesView, TvView, SearchView, ProfileView, SeeAllView, DetailsModal, PlayerOverlay, DEFAULT_SERVERS } = window.UIP;
+    const { AppContext, MoviesView, TvView, SearchView, ProfileView, SeeAllView, DetailsModal, PlayerOverlay, ScheduleView, DEFAULT_SERVERS } = window.UIP;
 
     const [tmdbKey, setTmdbKey] = useState(() => localStorage.getItem('vaTmdbKey') || '15d2ea6d0dc1d476efbca3eba2b9bbfb');
     const [selectedServerId, setSelectedServerId] = useState(() => localStorage.getItem('vaServer') || 'vidsrc2');
@@ -38,6 +37,7 @@ const App = () => {
     const [selectedMedia, setSelectedMedia] = useState(null); 
     const [activePlayerMedia, setActivePlayerMedia] = useState(null);
     const [notifications, setNotifications] = useState([]);
+    const [upcomingEpisodes, setUpcomingEpisodes] = useState([]); // TV Time tracker state
     const [loadingNotifications, setLoadingNotifications] = useState(false);
 
     useEffect(() => {
@@ -57,12 +57,59 @@ const App = () => {
     useEffect(() => localStorage.setItem('vaLanguage', dbLanguage), [dbLanguage]);
     useEffect(() => localStorage.setItem('vaServers', JSON.stringify(servers)), [servers]);
 
-    const favoriteGenre = useMemo(() => {
-        const counts = {};
-        historyList.forEach(item => { if (item.genres) item.genres.forEach(g => { counts[g] = (counts[g] || 0) + 1; }); });
-        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-        return sorted.length > 0 ? sorted[0][0] : null;
-    }, [historyList]);
+    // TV Time Engine: Fetches both Recent (Notifications) and Future (Schedule) episodes
+    useEffect(() => {
+        const fetchShowUpdates = async () => {
+            setLoadingNotifications(true);
+            try {
+                const tvShows = new Map();
+                favorites.forEach(item => { if (item.Type === 'tv' || item.Type === 'series') tvShows.set(item.id, item); });
+                customLists.forEach(list => list.items.forEach(item => { if (item.Type === 'tv' || item.Type === 'series') tvShows.set(item.id, item); }));
+                historyList.forEach(item => { if (item.Type === 'tv' || item.Type === 'series') tvShows.set(item.id, item); });
+
+                if (tvShows.size === 0) {
+                    setNotifications([]); setUpcomingEpisodes([]); setLoadingNotifications(false); return;
+                }
+
+                const promises = Array.from(tvShows.keys()).map(id =>
+                    fetch(`https://api.themoviedb.org/3/tv/${id}?api_key=${tmdbKey}&language=${dbLanguage}`).then(res => res.ok ? res.json() : null)
+                );
+                const details = await Promise.all(promises);
+                
+                const newEpsList = [];
+                const upcomingList = [];
+                const sixtyDaysAgo = new Date(); sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+                const today = new Date();
+
+                details.forEach(show => {
+                    if (!show) return;
+                    const showData = { ...tvShows.get(show.id), Title: show.name, backdrop: show.backdrop_path ? `https://image.tmdb.org/t/p/w780${show.backdrop_path}` : null, Poster: show.poster_path ? `https://image.tmdb.org/t/p/w500${show.poster_path}` : null };
+                    
+                    // Recent Episodes
+                    if (show.last_episode_to_air && show.last_episode_to_air.air_date) {
+                        const airDate = new Date(show.last_episode_to_air.air_date);
+                        if (airDate >= sixtyDaysAgo && airDate <= today) {
+                            const isWatched = watchedEpisodes[show.id]?.[show.last_episode_to_air.season_number]?.includes(show.last_episode_to_air.episode_number);
+                            if (!isWatched) newEpsList.push({ ...showData, newEpInfo: show.last_episode_to_air });
+                        }
+                    }
+                    
+                    // Future Episodes (Schedule)
+                    if (show.next_episode_to_air && show.next_episode_to_air.air_date) {
+                        upcomingList.push({ ...showData, nextEpInfo: show.next_episode_to_air });
+                    }
+                });
+
+                newEpsList.sort((a, b) => new Date(b.newEpInfo.air_date) - new Date(a.newEpInfo.air_date));
+                upcomingList.sort((a, b) => new Date(a.nextEpInfo.air_date) - new Date(b.nextEpInfo.air_date));
+                
+                setNotifications(newEpsList);
+                setUpcomingEpisodes(upcomingList);
+            } catch (e) { }
+            setLoadingNotifications(false);
+        };
+        fetchShowUpdates();
+    }, [favorites, customLists, historyList, watchedEpisodes, tmdbKey, dbLanguage]);
 
     const openDetails = (media) => setSelectedMedia(media);
     const closeDetails = () => setSelectedMedia(null);
@@ -74,7 +121,6 @@ const App = () => {
             next[tmdbId] = { ...next[tmdbId] };
             if (!next[tmdbId][seasonNum]) next[tmdbId][seasonNum] = [];
             next[tmdbId][seasonNum] = [...next[tmdbId][seasonNum]];
-            
             if (isWatched && !next[tmdbId][seasonNum].includes(epNum)) next[tmdbId][seasonNum].push(epNum);
             else if (!isWatched) next[tmdbId][seasonNum] = next[tmdbId][seasonNum].filter(e => e !== epNum);
             return next;
@@ -89,13 +135,11 @@ const App = () => {
         const histId = `${item.id}-${season || '0'}-${episode || '0'}`;
         const newRecord = {
             historyId: histId, id: item.id, imdbID: item.imdbID || item.external_ids?.imdb_id, Title: item.title || item.name || item.Title, Type: type,
-            Poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster,
-            backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : item.backdrop,
+            Poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster, backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : item.backdrop,
             season, episode, epTitle, timestamp: Date.now(), 
             runtime: fullDetails?.runtime || (fullDetails?.episode_run_time?.[0]) || (type === 'movie' ? 120 : 45), 
             genres: fullDetails?.genres?.map(g => g.id) || item.genre_ids || [], progress: 10 
         };
-
         setHistoryList(prev => [newRecord, ...prev.filter(h => h.historyId !== histId)].slice(0, 500));
         closeDetails();
     };
@@ -103,36 +147,24 @@ const App = () => {
     const handleNextEpisode = () => {
         if (!activePlayerMedia || activePlayerMedia.type !== 'tv') return;
         const nextEpNum = parseInt(activePlayerMedia.episode) + 1;
-        
         markEpisodeWatched(activePlayerMedia.tmdbId, activePlayerMedia.season, nextEpNum, true);
         setActivePlayerMedia(prev => ({ ...prev, episode: nextEpNum }));
-        
         const histId = `${activePlayerMedia.tmdbId}-${activePlayerMedia.season}-${nextEpNum}`;
         setHistoryList(prev => {
             const parentShow = prev.find(h => h.id === activePlayerMedia.tmdbId);
-            if(parentShow) {
-                return [{...parentShow, historyId: histId, episode: nextEpNum, timestamp: Date.now(), progress: 10}, ...prev.filter(h => h.historyId !== histId)].slice(0,500);
-            }
+            if(parentShow) return [{...parentShow, historyId: histId, episode: nextEpNum, timestamp: Date.now(), progress: 10}, ...prev.filter(h => h.historyId !== histId)].slice(0,500);
             return prev;
         });
     };
 
     const toggleFavorite = (item) => setFavorites(prev => prev.some(f => f.id === item.id) ? prev.filter(f => f.id !== item.id) : [{id: item.id, Title: item.title || item.name, Type: item.media_type || (item.name ? 'tv' : 'movie'), Poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster, backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : item.backdrop}, ...prev]);
-    
-    const toggleItemInList = (listId, item) => {
-        setCustomLists(prev => prev.map(list => {
-            if (list.id !== listId) return list;
-            const exists = list.items.some(i => i.id === item.id);
-            let newItems = exists ? list.items.filter(i => i.id !== item.id) : [...list.items, { id: item.id, Title: item.title || item.name || item.Title, Type: item.media_type || (item.name ? 'tv' : 'movie'), Poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster, backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : item.backdrop }];
-            return { ...list, items: newItems };
-        }));
-    };
+    const toggleItemInList = (listId, item) => setCustomLists(prev => prev.map(list => { if (list.id !== listId) return list; const exists = list.items.some(i => i.id === item.id); return { ...list, items: exists ? list.items.filter(i => i.id !== item.id) : [...list.items, { id: item.id, Title: item.title || item.name || item.Title, Type: item.media_type || (item.name ? 'tv' : 'movie'), Poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster, backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : item.backdrop }] }; }));
 
     const contextValue = {
         tmdbKey, setTmdbKey, dbLanguage, setDbLanguage, hideAdult, setHideAdult, selectedServerId, setSelectedServerId, servers, setServers, appTheme, setAppTheme, THEMES,
-        favorites, setFavorites, historyList, setHistoryList, watchedEpisodes, setWatchedEpisodes, customLists, setCustomLists, favoriteGenre,
+        favorites, setFavorites, historyList, setHistoryList, watchedEpisodes, setWatchedEpisodes, customLists, setCustomLists,
         activeTab, setActiveTab, seeAllConfig, setSeeAllConfig, selectedMedia, setSelectedMedia, activePlayerMedia, setActivePlayerMedia,
-        openDetails, closeDetails, launchPlayer, handleNextEpisode, toggleFavorite, toggleItemInList, markEpisodeWatched, notifications, loadingNotifications, isRTL: false
+        openDetails, closeDetails, launchPlayer, handleNextEpisode, toggleFavorite, toggleItemInList, markEpisodeWatched, notifications, upcomingEpisodes, loadingNotifications, isRTL: false
     };
 
     return (
@@ -144,16 +176,18 @@ const App = () => {
                             {activeTab === 'movies' && <MoviesView />}
                             {activeTab === 'tv' && <TvView />}
                             {activeTab === 'search' && <SearchView />}
+                            {activeTab === 'schedule' && <ScheduleView />}
                             {activeTab === 'settings' && <ProfileView />}
                         </>
                     )}
 
-                    <div className="fixed bottom-0 left-0 right-0 bg-[#0f0f0f]/95 backdrop-blur-md border-t border-white/10 px-6 py-3 z-40 pb-[max(env(safe-area-inset-bottom),12px)]">
+                    <div className="fixed bottom-0 left-0 right-0 bg-[#0f0f0f]/95 backdrop-blur-md border-t border-white/10 px-4 sm:px-6 py-3 z-40 pb-[max(env(safe-area-inset-bottom),12px)]">
                         <div className="max-w-md mx-auto flex justify-between items-center">
                             {[
                                 { id: 'movies', icon: Film, label: 'Movies' },
                                 { id: 'tv', icon: Tv, label: 'TV Shows' },
                                 { id: 'search', icon: Search, label: 'Search' },
+                                { id: 'schedule', icon: Calendar, label: 'Schedule' },
                                 { id: 'settings', icon: Settings, label: 'Settings' }
                             ].map(tab => {
                                 const Icon = tab.icon;
