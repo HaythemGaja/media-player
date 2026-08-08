@@ -1,27 +1,17 @@
-// Destructure hooks from React
 const { useState, useEffect, useContext, useRef } = React;
-// Destructure icons from the global LucideIcons object
 const { Star, PlayCircle, X, Bell, Sparkles } = window.LucideIcons;
-// Access the global AppContext
-const { AppContext } = window.UIP;
 
-/**
- * Custom Hook: Translates vertical mouse wheel scrolling into horizontal scrolling.
- * This makes it so desktop users can seamlessly scroll the rows without needing a visible scrollbar.
- */
 function useHorizontalScroll() {
     const elRef = useRef();
     useEffect(() => {
         const el = elRef.current;
         if (el) {
             const onWheel = e => {
-                // If scrolling vertically (mouse wheel) and NOT horizontally (trackpad)
                 if (e.deltaY !== 0 && e.deltaX === 0) {
-                    e.preventDefault(); // Stop page from scrolling down
-                    el.scrollBy({ left: e.deltaY * 1.5, behavior: 'smooth' }); // Scroll sideways instead
+                    e.preventDefault();
+                    el.scrollBy({ left: e.deltaY * 1.5, behavior: 'smooth' });
                 }
             };
-            // passive: false is required so we can call e.preventDefault()
             el.addEventListener('wheel', onWheel, { passive: false });
             return () => el.removeEventListener('wheel', onWheel);
         }
@@ -29,32 +19,24 @@ function useHorizontalScroll() {
     return elRef;
 }
 
-// ---------------------------------------------------------
-// LOADING SPINNER COMPONENT
-// ---------------------------------------------------------
 const LoadingSpinner = () => (
     <div className="flex justify-center items-center py-10">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-theme"></div>
     </div>
 );
 
-// ---------------------------------------------------------
-// MEDIA ROW COMPONENT (Movies & TV Shows standard row)
-// ---------------------------------------------------------
 const MediaRow = ({ title, url, items, onSeeAll }) => {
+    const { AppContext } = window.UIP;
     const { tmdbKey, dbLanguage, hideAdult, openDetails } = useContext(AppContext);
+    
     const [rowItems, setRowItems] = useState(items || []);
     const [loading, setLoading] = useState(!items);
-    
-    // Attach the horizontal scroll hook
     const scrollRef = useHorizontalScroll();
 
-    // Fetch data from TMDB when the component loads
     useEffect(() => {
         if (url && !items) {
             fetch(`https://api.themoviedb.org/3${url}${url.includes('?') ? '&' : '?'}api_key=${tmdbKey}&language=${dbLanguage}&include_adult=${!hideAdult}`)
                 .then(res => res.json()).then(data => {
-                    // Filter out adult content or items without posters
                     setRowItems((data.results || []).filter(i => i.poster_path && !i.known_for && (hideAdult ? !i.adult : true)));
                     setLoading(false);
                 }).catch(() => setLoading(false));
@@ -70,14 +52,13 @@ const MediaRow = ({ title, url, items, onSeeAll }) => {
                     {title === 'Recommended for You' && <Sparkles size={16} className="text-amber-400" />}
                     {title}
                 </h2>
-                <span onClick={() => onSeeAll && onSeeAll({title, url: url || items})} className="text-xs text-indigo-400 font-semibold cursor-pointer hover:underline">See All</span>
+                <span onClick={() => onSeeAll && onSeeAll({title, url: url || items})} className="text-xs text-theme hover:opacity-80 font-semibold cursor-pointer">See All</span>
             </div>
             
-            {/* Added scrollRef to apply the custom scroll behavior */}
             <div ref={scrollRef} className="flex overflow-x-auto gap-3 px-4 pb-2 hide-scrollbar">
                 {loading ? <div className="w-full flex gap-3">{[1,2,3,4,5].map(i => <div key={i} className="w-28 h-40 bg-[#1e1e1e] rounded-md flex-shrink-0 animate-pulse"></div>)}</div> : 
                     rowItems.map(item => (
-                        <div key={item.id} tabIndex={0} onClick={() => openDetails(item)} onKeyDown={(e) => e.key === 'Enter' && openDetails(item)} className="w-28 flex-shrink-0 cursor-pointer transition-transform hover:scale-105 focus:scale-105 focus:ring-2 focus:ring-indigo-500 focus:z-10 outline-none relative rounded-md">
+                        <div key={item.id} tabIndex={0} onClick={() => openDetails(item)} onKeyDown={(e) => e.key === 'Enter' && openDetails(item)} className="w-28 flex-shrink-0 cursor-pointer transition-transform hover:scale-105 focus:scale-105 outline-none relative rounded-md">
                             <img src={item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster} alt={item.title || item.name} className="w-full h-40 object-cover rounded-md shadow-lg" loading="lazy" />
                             <div className="absolute top-1 right-1 bg-black/70 text-white text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 backdrop-blur-md">
                                 <Star size={10} className="fill-amber-400 text-amber-400" /> {item.vote_average ? item.vote_average.toFixed(1) : 'NR'}
@@ -90,10 +71,8 @@ const MediaRow = ({ title, url, items, onSeeAll }) => {
     );
 };
 
-// ---------------------------------------------------------
-// CONTINUE WATCHING COMPONENT
-// ---------------------------------------------------------
 const ContinueWatchingRow = ({ filterType = 'all' }) => {
+    const { AppContext } = window.UIP;
     const { historyList, setHistoryList, watchedEpisodes, openDetails } = useContext(AppContext);
     const scrollRef = useHorizontalScroll();
     
@@ -102,7 +81,6 @@ const ContinueWatchingRow = ({ filterType = 'all' }) => {
     const uniqueHistory = [];
     const seenIds = new Set();
 
-    // Filter duplicates so a movie only appears once in the row
     historyList.forEach(item => {
         const matchesFilter = filterType === 'all' || item.Type === filterType || (filterType === 'tv' && item.Type === 'series') || (item.source === 'iptv' && item.type === filterType);
         const uniqueKey = item.source === 'iptv' ? `iptv-${item.id}` : item.id;
@@ -125,16 +103,15 @@ const ContinueWatchingRow = ({ filterType = 'all' }) => {
                     const progressPercent = item.progress || 10;
 
                     return (
-                    <div key={item.historyId} onClick={() => openDetails(item)} className="flex-shrink-0 cursor-pointer relative group focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:z-10 rounded-md w-40">
+                    <div key={item.historyId} onClick={() => openDetails(item)} className="flex-shrink-0 cursor-pointer relative group rounded-md w-40">
                         <div className="relative w-full aspect-video bg-neutral-800 rounded-md overflow-hidden border border-neutral-700 flex flex-col items-center justify-center">
                             <img src={item.backdrop || item.Poster || item.icon} className="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity z-0" onError={(e) => e.target.style.display='none'} />
                             <div className="absolute inset-0 flex items-center justify-center z-10 bg-black/0 group-hover:bg-black/40 transition-colors">
                                 <PlayCircle size={36} className="text-white shadow-xl opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100 transition-all" />
                             </div>
                             <div className="absolute bottom-0 left-0 right-0 h-1 bg-neutral-700 z-10">
-                                <div className="h-full bg-green-500 shadow-[0_-1px_6px_rgba(34,197,94,0.6)]" style={{ width: `${progressPercent}%` }}></div>
+                                <div className="h-full bg-theme shadow-sm" style={{ width: `${progressPercent}%` }}></div>
                             </div>
-                            {/* Delete Button */}
                             <button onClick={(e) => { e.stopPropagation(); setHistoryList(prev => prev.filter(h => h.historyId !== item.historyId)); }} className="absolute top-2 right-2 bg-black/80 hover:bg-red-600 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-all z-20 shadow-lg"><X size={14} /></button>
                         </div>
                         <div className="mt-1 flex justify-between items-start px-1">
@@ -153,10 +130,8 @@ const ContinueWatchingRow = ({ filterType = 'all' }) => {
     );
 };
 
-// ---------------------------------------------------------
-// NEW EPISODES ROW COMPONENT
-// ---------------------------------------------------------
 const NewEpisodesRow = () => {
+    const { AppContext } = window.UIP;
     const { notifications, loadingNotifications, openDetails } = useContext(AppContext);
     const scrollRef = useHorizontalScroll();
 
@@ -186,7 +161,6 @@ const NewEpisodesRow = () => {
     );
 };
 
-// Export to Global Object
 window.UIP.useHorizontalScroll = useHorizontalScroll;
 window.UIP.LoadingSpinner = LoadingSpinner;
 window.UIP.MediaRow = MediaRow;
