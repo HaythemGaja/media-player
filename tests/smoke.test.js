@@ -75,7 +75,10 @@ test('SeeAllView dedupes appended pages by id', () => {
 
 test('HeroBanner guards currentIndex modulo items length', () => {
   const hero = read('src/components/HeroBanner.jsx');
-  assert.ok(hero.includes('items[currentIndex % items.length]'));
+  assert.ok(hero.includes('const activeIndex = currentIndex % items.length;'));
+  assert.ok(hero.includes('const heroItem = items[activeIndex];'));
+  assert.ok(hero.includes('index === activeIndex'));
+  assert.ok(hero.includes('idx === activeIndex'));
 });
 
 test('App guards localStorage reads and validates saved servers/theme', () => {
@@ -103,9 +106,39 @@ test('PlayerOverlay runs useMemo before the null early return and guards empty s
   assert.ok(modals.includes("activePlayerMedia.episode != null"));
 });
 
-test('player movie URL cleanup handles reversed s/e params', () => {
+test('player movie URL cleanup strips s/e from every template shape (executed)', () => {
+  // Extract the shipped cleanup expression verbatim and execute it. The
+  // {type}/{tmdb}/{imdb} pre-substitution mirrors PlayerOverlay's first
+  // three replaces; the cleanup chain under test is the real source line.
   const modals = read('src/components/Modals.jsx');
-  assert.ok(modals.includes(String.raw`[?&](e|episode)=\{e\}&(s|season)=\{s\}`));
+  const line = modals.split('\n').find(l => l.includes('return formatted.replace') && l.includes('-\\{s\\}-\\{e\\}'));
+  assert.ok(line, 'movie cleanup line found');
+  const expr = line.trim().replace(/^return /, '').replace(/;$/, '');
+  const cleanup = new Function('formatted', 'return (' + expr + ');');
+  const sub3 = (tpl) => tpl.replace(/\{type\}/g, 'movie').replace(/\{tmdb\}/g, 550).replace(/\{imdb\}/g, 'tt0137523');
+  const cases = [
+    ['https://proxy.garageband.rocks/embed/{type}/{imdb}/{s}/{e}', 'https://proxy.garageband.rocks/embed/movie/tt0137523'],
+    ['https://vsembed.ru/embed/{type}/{imdb}/{s}/{e}', 'https://vsembed.ru/embed/movie/tt0137523'],
+    ['https://vidsrc2.ru/embed/{type}/{imdb}?s={s}&e={e}', 'https://vidsrc2.ru/embed/movie/tt0137523'],
+    ['https://autoembed.to/{type}/tmdb/{tmdb}-{s}-{e}', 'https://autoembed.to/movie/tmdb/550'],
+    ['https://player.smashy.stream/{type}/{tmdb}?s={s}&e={e}', 'https://player.smashy.stream/movie/550'],
+    ['https://x.test/embed/{type}/{imdb}?e={e}&s={s}', 'https://x.test/embed/movie/tt0137523'],
+    ['https://x.test/embed/{type}/{imdb}?s={s}&e={e}&extra=1', 'https://x.test/embed/movie/tt0137523?extra=1'],
+    ['https://x.test/embed/{type}/{imdb}?e={e}&s={s}&extra=1', 'https://x.test/embed/movie/tt0137523?extra=1'],
+    ['https://x.test/embed/{type}/{imdb}?extra=1&s={s}&e={e}', 'https://x.test/embed/movie/tt0137523?extra=1'],
+    ['https://x.test/embed/{type}/{imdb}?s={s}', 'https://x.test/embed/movie/tt0137523'],
+    ['https://x.test/embed/{type}/{imdb}?e={e}', 'https://x.test/embed/movie/tt0137523'],
+    ['https://x.test/embed/{type}/{imdb}?season={s}&episode={e}', 'https://x.test/embed/movie/tt0137523'],
+    ['https://x.test/embed/{type}/{imdb}?season={s}&episode={e}&x=9', 'https://x.test/embed/movie/tt0137523?x=9'],
+    ['https://x.test/embed/{type}/{imdb}/{s}/{e}?foo=bar', 'https://x.test/embed/movie/tt0137523?foo=bar'],
+    ['https://x.test/embed/{type}/{imdb}?s={s}&foo=bar', 'https://x.test/embed/movie/tt0137523?foo=bar'],
+    ['https://x.test/embed/{type}/{imdb}?foo=bar&e={e}', 'https://x.test/embed/movie/tt0137523?foo=bar'],
+  ];
+  for (const [tpl, want] of cases) {
+    const got = cleanup(sub3(tpl));
+    assert.equal(got, want, tpl);
+    assert.ok(!/[{}]/.test(got), tpl);
+  }
 });
 
 test('DetailsModal fails visibly instead of trapping on spinner, preselects episode season', () => {
@@ -128,4 +161,69 @@ test('CSS defines the themed variant classes used in JSX', () => {
     String.raw`.focus\:border-theme:focus`,
     String.raw`.group-hover\:border-theme\/50`,
   ]) assert.ok(css.includes(needle), needle);
+});
+
+test('App persists storage through one guarded helper only', () => {
+  const app = read('src/App.jsx');
+  assert.equal(app.split('localStorage.setItem').length - 1, 1);
+  assert.ok(app.includes("const persist = (key, value) => { try { localStorage.setItem(key, value); } catch(e) {} };"));
+  assert.ok(app.includes("persist('vaFavorites', JSON.stringify(favorites))"));
+});
+
+test('TV Time engine ignores stale responses via cancellation flag', () => {
+  const app = read('src/App.jsx');
+  assert.ok(app.includes('let cancelled = false;'));
+  assert.ok(app.includes('if (cancelled) return;'));
+  assert.ok(app.includes('if (!cancelled) setLoadingNotifications(false);'));
+  assert.ok(app.includes('return () => { cancelled = true; };'));
+  assert.ok(app.includes('.catch(() => null)'));
+});
+
+test('search rows key on media_type plus id (movie/TV id spaces overlap)', () => {
+  const views = read('src/pages/Views.jsx');
+  assert.ok(views.includes('key={`${item.media_type}-${item.id}`}'));
+});
+
+test('series-typed media opens as tv in modal and labels as episode in history', () => {
+  const modals = read('src/components/Modals.jsx');
+  assert.ok(modals.includes("const rawType = media.media_type || media.Type || (media.name ? 'tv' : 'movie');"));
+  assert.ok(modals.includes("const type = rawType === 'series' ? 'tv' : rawType;"));
+  const views = read('src/pages/Views.jsx');
+  assert.ok(views.includes("(h.Type === 'tv' || h.Type === 'series') ? `S${h.season} E${h.episode}` : 'Movie'"));
+});
+
+test('HeroBanner shows nothing after a failed fetch instead of pulsing forever', () => {
+  const hero = read('src/components/HeroBanner.jsx');
+  assert.ok(hero.includes('if (!res.ok) throw new Error(`HTTP Error ${res.status}`)'));
+  assert.ok(hero.includes('setFailed(true)'));
+  assert.ok(hero.includes('failed ? null :'));
+});
+
+test('cast rows key on cast_id so multi-role actors do not collide', () => {
+  const modals = read('src/components/Modals.jsx');
+  assert.ok(modals.includes('key={actor.cast_id || actor.id}'));
+});
+
+test('share list only claims copied when execCommand reports success', () => {
+  const views = read('src/pages/Views.jsx');
+  assert.ok(views.includes("const copied = document.execCommand('copy')"));
+  assert.ok(views.includes("if (!copied) throw new Error('Copy failed')"));
+  assert.ok(views.includes('alert("Could not copy list to clipboard.")'));
+});
+
+test('schedule day counts never go negative and episode label singularizes one day', () => {
+  const views = read('src/pages/Views.jsx');
+  assert.ok(views.includes('Math.max(0, Math.ceil((airDate - new Date())'));
+  const modals = read('src/components/Modals.jsx');
+  assert.ok(modals.includes("DAY${daysUntil === 1 ? '' : 'S'}"));
+});
+
+test('SeeAll keeps Load More retry after an HTTP error instead of blanking', () => {
+  const grids = read('src/components/Grids.jsx');
+  assert.ok(grids.includes('if (!res.ok) throw new Error(`HTTP Error ${res.status}`)'));
+});
+
+test('index.html does not load the unused hls.js bundle', () => {
+  const html = read('index.html');
+  assert.ok(!html.includes('hls.js'));
 });

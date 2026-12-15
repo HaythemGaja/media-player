@@ -40,25 +40,28 @@ const App = () => {
     const [upcomingEpisodes, setUpcomingEpisodes] = useState([]); // TV Time tracker state
     const [loadingNotifications, setLoadingNotifications] = useState(false);
 
+    const persist = (key, value) => { try { localStorage.setItem(key, value); } catch(e) {} };
+
     useEffect(() => {
         document.documentElement.style.setProperty('--theme-color', appTheme.color);
         document.documentElement.style.setProperty('--theme-hover', appTheme.hover);
         document.documentElement.style.setProperty('--theme-light', appTheme.light);
-        localStorage.setItem('vaTheme', JSON.stringify(appTheme));
+        persist('vaTheme', JSON.stringify(appTheme));
     }, [appTheme]);
 
-    useEffect(() => localStorage.setItem('vaFavorites', JSON.stringify(favorites)), [favorites]);
-    useEffect(() => localStorage.setItem('vaHistory', JSON.stringify(historyList)), [historyList]);
-    useEffect(() => localStorage.setItem('vaWatched', JSON.stringify(watchedEpisodes)), [watchedEpisodes]);
-    useEffect(() => localStorage.setItem('vaCustomLists', JSON.stringify(customLists)), [customLists]);
-    useEffect(() => localStorage.setItem('vaHideAdult', JSON.stringify(hideAdult)), [hideAdult]);
-    useEffect(() => localStorage.setItem('vaServer', selectedServerId), [selectedServerId]);
-    useEffect(() => localStorage.setItem('vaTmdbKey', tmdbKey), [tmdbKey]);
-    useEffect(() => localStorage.setItem('vaLanguage', dbLanguage), [dbLanguage]);
-    useEffect(() => localStorage.setItem('vaServers', JSON.stringify(servers)), [servers]);
+    useEffect(() => persist('vaFavorites', JSON.stringify(favorites)), [favorites]);
+    useEffect(() => persist('vaHistory', JSON.stringify(historyList)), [historyList]);
+    useEffect(() => persist('vaWatched', JSON.stringify(watchedEpisodes)), [watchedEpisodes]);
+    useEffect(() => persist('vaCustomLists', JSON.stringify(customLists)), [customLists]);
+    useEffect(() => persist('vaHideAdult', JSON.stringify(hideAdult)), [hideAdult]);
+    useEffect(() => persist('vaServer', selectedServerId), [selectedServerId]);
+    useEffect(() => persist('vaTmdbKey', tmdbKey), [tmdbKey]);
+    useEffect(() => persist('vaLanguage', dbLanguage), [dbLanguage]);
+    useEffect(() => persist('vaServers', JSON.stringify(servers)), [servers]);
 
     // TV Time Engine: Fetches both Recent (Notifications) and Future (Schedule) episodes
     useEffect(() => {
+        let cancelled = false;
         const fetchShowUpdates = async () => {
             setLoadingNotifications(true);
             try {
@@ -72,9 +75,10 @@ const App = () => {
                 }
 
                 const promises = Array.from(tvShows.keys()).map(id =>
-                    fetch(`https://api.themoviedb.org/3/tv/${id}?api_key=${tmdbKey}&language=${dbLanguage}`).then(res => res.ok ? res.json() : null)
+                    fetch(`https://api.themoviedb.org/3/tv/${id}?api_key=${tmdbKey}&language=${dbLanguage}`).then(res => res.ok ? res.json() : null).catch(() => null)
                 );
                 const details = await Promise.all(promises);
+                if (cancelled) return;
                 
                 const newEpsList = [];
                 const upcomingList = [];
@@ -106,9 +110,10 @@ const App = () => {
                 setNotifications(newEpsList);
                 setUpcomingEpisodes(upcomingList);
             } catch (e) { }
-            setLoadingNotifications(false);
+            if (!cancelled) setLoadingNotifications(false);
         };
         fetchShowUpdates();
+        return () => { cancelled = true; };
     }, [favorites, customLists, historyList, watchedEpisodes, tmdbKey, dbLanguage]);
 
     const openDetails = (media) => setSelectedMedia(media);

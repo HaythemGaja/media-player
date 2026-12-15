@@ -55,7 +55,7 @@ const SearchView = () => {
             </div>
             <div className="space-y-4">
                 {results.map(item => (
-                    <div key={item.id} onClick={() => openDetails(item)} className="flex items-center gap-4 cursor-pointer group hover:bg-[#1e1e1e] p-2 rounded-lg transition-colors border border-transparent hover:border-neutral-800">
+                    <div key={`${item.media_type}-${item.id}`} onClick={() => openDetails(item)} className="flex items-center gap-4 cursor-pointer group hover:bg-[#1e1e1e] p-2 rounded-lg transition-colors border border-transparent hover:border-neutral-800">
                         <img src={`https://image.tmdb.org/t/p/w300${item.backdrop_path || item.poster_path}`} className="w-32 aspect-video object-cover rounded bg-neutral-800" />
                         <span className="font-bold text-sm sm:text-base flex-grow line-clamp-2">{item.title || item.name}</span>
                         <PlayCircle size={28} className="text-theme group-hover:scale-110 transition-transform" />
@@ -85,7 +85,7 @@ const ScheduleView = () => {
                 <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-neutral-800 before:to-transparent">
                     {upcomingEpisodes.map(ep => {
                         const airDate = new Date(ep.nextEpInfo.air_date);
-                        const daysUntil = Math.ceil((airDate - new Date()) / (1000 * 60 * 60 * 24));
+                        const daysUntil = Math.max(0, Math.ceil((airDate - new Date()) / (1000 * 60 * 60 * 24)));
                         const isToday = daysUntil === 0;
 
                         return (
@@ -153,9 +153,10 @@ const ProfileView = () => {
     const handleShareList = (list) => {
         const text = `Check out my list "${list.name}" on Universal Index Player:\n\n` + list.items.map((i, idx) => `${idx + 1}. ${i.Title} (${i.Type})`).join('\n');
         try {
-            const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+            const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); const copied = document.execCommand('copy'); ta.remove();
+            if (!copied) throw new Error('Copy failed');
             alert("List copied to clipboard! Share it with friends.");
-        } catch(e) {}
+        } catch(e) { alert("Could not copy list to clipboard."); }
     };
 
     const createCustomList = (name) => {
@@ -301,7 +302,7 @@ const ProfileView = () => {
                                         <img src={h.Poster} className="w-12 h-16 object-cover rounded shadow mr-4" />
                                         <div className="flex flex-col flex-grow">
                                             <span className="font-bold text-sm">{h.Title}</span>
-                                            <span className="text-xs text-theme font-medium">{h.Type === 'tv' ? `S${h.season} E${h.episode}` : 'Movie'}</span>
+                                            <span className="text-xs text-theme font-medium">{(h.Type === 'tv' || h.Type === 'series') ? `S${h.season} E${h.episode}` : 'Movie'}</span>
                                             <span className="text-[10px] text-gray-500 mt-1">{new Date(h.timestamp).toLocaleDateString()}</span>
                                         </div>
                                         <div className="flex gap-2">

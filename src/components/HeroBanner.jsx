@@ -8,15 +8,16 @@ const HeroBanner = ({ type }) => {
     const [items, setItems] = useState([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [touchStartX, setTouchStartX] = useState(null);
-    
+    const [failed, setFailed] = useState(false);
+
     useEffect(() => {
         // FIXED: Strictly fetch trending so the API never returns empty/black screens
         const endpoint = `/trending/${type}/day`;
         fetch(`https://api.themoviedb.org/3${endpoint}?api_key=${tmdbKey}&language=${dbLanguage}`)
-            .then(res => res.json()).then(data => {
+            .then(res => { if (!res.ok) throw new Error(`HTTP Error ${res.status}`); return res.json(); }).then(data => {
                 const validList = (data.results || []).filter(i => (hideAdult ? !i.adult : true) && i.backdrop_path && i.overview).slice(0, 10);
                 setItems(validList);
-            }).catch(e => console.error("Banner fetch error", e));
+            }).catch(e => { console.error("Banner fetch error", e); setFailed(true); });
     }, [type, tmdbKey, dbLanguage, hideAdult]);
 
     const nextSlide = useCallback(() => setCurrentIndex(p => (p + 1) % items.length), [items.length]);
@@ -38,9 +39,10 @@ const HeroBanner = ({ type }) => {
         setTouchStartX(null);
     };
 
-    if (items.length === 0) return <div className="h-[38vh] md:h-[45vh] w-full bg-neutral-900 animate-pulse"></div>;
-    
-    const heroItem = items[currentIndex % items.length];
+    if (items.length === 0) return failed ? null : <div className="h-[38vh] md:h-[45vh] w-full bg-neutral-900 animate-pulse"></div>;
+
+    const activeIndex = currentIndex % items.length;
+    const heroItem = items[activeIndex];
     const isFav = favorites.some(f => f.id === heroItem.id);
 
     return (
@@ -51,7 +53,7 @@ const HeroBanner = ({ type }) => {
 
             <div className="absolute inset-0 z-0 bg-neutral-900 pointer-events-none">
                 {items.map((item, index) => (
-                    <img key={item.id} src={`https://image.tmdb.org/t/p/original${item.backdrop_path || item.poster_path}`} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${index === currentIndex ? 'opacity-100' : 'opacity-0'}`} draggable="false" />
+                    <img key={item.id} src={`https://image.tmdb.org/t/p/original${item.backdrop_path || item.poster_path}`} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${index === activeIndex ? 'opacity-100' : 'opacity-0'}`} draggable="false" />
                 ))}
                 <div className="absolute inset-0 hero-gradient"></div>
             </div>
@@ -84,7 +86,7 @@ const HeroBanner = ({ type }) => {
                 
                 <div className="flex gap-1.5 mt-2 pt-1 pointer-events-auto">
                     {items.map((_, idx) => (
-                        <button key={idx} onClick={(e) => { e.stopPropagation(); setCurrentIndex(idx); }} className={`h-1 rounded-full transition-all duration-300 ${idx === currentIndex ? 'w-5 bg-theme' : 'w-1.5 bg-gray-600 hover:bg-gray-400'}`}></button>
+                        <button key={idx} onClick={(e) => { e.stopPropagation(); setCurrentIndex(idx); }} className={`h-1 rounded-full transition-all duration-300 ${idx === activeIndex ? 'w-5 bg-theme' : 'w-1.5 bg-gray-600 hover:bg-gray-400'}`}></button>
                     ))}
                 </div>
             </div>

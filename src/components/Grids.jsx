@@ -13,7 +13,7 @@ const SeeAllView = ({ config, onBack }) => {
         if (Array.isArray(config.url)) { setItems(config.url); setHasMore(false); return; }
         setLoading(true);
         fetch(`https://api.themoviedb.org/3${config.url}${config.url.includes('?') ? '&' : '?'}api_key=${tmdbKey}&language=${dbLanguage}&page=${page}&include_adult=${!hideAdult}`)
-            .then(res => res.json()).then(data => {
+            .then(res => { if (!res.ok) throw new Error(`HTTP Error ${res.status}`); return res.json(); }).then(data => {
                 const valid = (data.results || []).filter(i => i.poster_path && !i.known_for && (hideAdult ? !i.adult : true));
                 setItems(prev => page === 1 ? valid : [...prev, ...valid.filter(v => !prev.some(p => p.id === v.id))]);
                 setHasMore(data.page < data.total_pages);

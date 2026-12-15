@@ -12,7 +12,8 @@ const DetailsModal = ({ media, onClose }) => {
     const [showTrailer, setShowTrailer] = useState(false); 
     const [showListMenu, setShowListMenu] = useState(false); 
 
-    const type = media.media_type || media.Type || (media.name ? 'tv' : 'movie');
+    const rawType = media.media_type || media.Type || (media.name ? 'tv' : 'movie');
+    const type = rawType === 'series' ? 'tv' : rawType;
 
     useEffect(() => {
         setLoading(true);
@@ -89,7 +90,7 @@ const DetailsModal = ({ media, onClose }) => {
                             <h3 className="font-bold text-sm text-gray-300 mb-3">Cast</h3>
                             <div className="flex gap-4 overflow-x-auto hide-scrollbar pb-2">
                                 {details.credits.cast.slice(0, 12).map(actor => (
-                                    <div key={actor.id} className="flex-shrink-0 w-16 text-center">
+                                    <div key={actor.cast_id || actor.id} className="flex-shrink-0 w-16 text-center">
                                         <div className="w-16 h-16 mx-auto rounded-full bg-neutral-800 overflow-hidden mb-2 border border-neutral-700">
                                             {actor.profile_path ? <img src={`https://image.tmdb.org/t/p/w185${actor.profile_path}`} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-neutral-500"><User size={20}/></div>}
                                         </div>
@@ -172,7 +173,7 @@ const DetailsModal = ({ media, onClose }) => {
                                                     )}
                                                 </div>
                                                 <p className="text-[10px] font-bold text-theme mt-1 uppercase tracking-wide">
-                                                    {isFuture ? `AIRS IN ${daysUntil} DAYS (${airDate.toLocaleDateString()})` : `Aired: ${ep.air_date ? airDate.toLocaleDateString() : 'TBA'}`}
+                                                    {isFuture ? `AIRS IN ${daysUntil} DAY${daysUntil === 1 ? '' : 'S'} (${airDate.toLocaleDateString()})` : `Aired: ${ep.air_date ? airDate.toLocaleDateString() : 'TBA'}`}
                                                 </p>
                                                 <p className={`text-xs md:text-sm line-clamp-2 mt-1 leading-relaxed ${isEpWatched || isFuture ? 'text-gray-600' : 'text-gray-400'}`}>
                                                     {ep.overview || (isFuture ? 'Synopsis will be revealed after airing.' : 'No synopsis available.')}
@@ -217,7 +218,7 @@ const PlayerOverlay = () => {
         if (activePlayerMedia.type === 'tv' || activePlayerMedia.type === 'series') {
             return formatted.replace(/\{s\}/g, activePlayerMedia.season || '').replace(/\{e\}/g, activePlayerMedia.episode || '');
         }
-        return formatted.replace(/\/\{s\}\/\{e\}/g, '').replace(/[?&](s|season)=\{s\}&(e|episode)=\{e\}/g, '').replace(/[?&](e|episode)=\{e\}&(s|season)=\{s\}/g, '').replace(/-\{s\}-\{e\}/g, '').replace(/[?&](s|season)=\{s\}$/g, '').replace(/[?&](e|episode)=\{e\}$/g, '').replace(/\{s\}/g, '').replace(/\{e\}/g, '').replace(/[?&]$/, '');
+        return formatted.replace(/\/\{s\}\/\{e\}/g, '').replace(/-\{s\}-\{e\}/g, '').replace(/&(s|season)=\{s\}/g, '').replace(/&(e|episode)=\{e\}/g, '').replace(/\?(s|season)=\{s\}&/g, '?').replace(/\?(e|episode)=\{e\}&/g, '?').replace(/[?&](s|season)=\{s\}/g, '').replace(/[?&](e|episode)=\{e\}/g, '').replace(/\{s\}/g, '').replace(/\{e\}/g, '').replace(/[?&]$/, '');
     }, [activePlayerMedia, selectedServerId, servers]);
 
     if (!activePlayerMedia) return null;
