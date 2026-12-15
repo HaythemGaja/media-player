@@ -38,11 +38,13 @@ const SearchView = () => {
     
     useEffect(() => {
         if (!searchQuery.trim()) { setResults([]); return; }
+        let cancelled = false;
         const handler = setTimeout(() => {
             fetch(`https://api.themoviedb.org/3/search/multi?api_key=${tmdbKey}&language=${dbLanguage}&query=${encodeURIComponent(searchQuery)}&include_adult=${!hideAdult}`)
-                .then(res => res.json()).then(data => setResults((data.results || []).filter(i => i.media_type !== 'person' && i.backdrop_path && (hideAdult ? !i.adult : true))));
+                .then(res => res.json()).then(data => { if (!cancelled) setResults((data.results || []).filter(i => i.media_type !== 'person' && (i.backdrop_path || i.poster_path) && (hideAdult ? !i.adult : true))); })
+                .catch(() => { if (!cancelled) setResults([]); });
         }, 500);
-        return () => clearTimeout(handler);
+        return () => { cancelled = true; clearTimeout(handler); };
     }, [searchQuery, tmdbKey, dbLanguage, hideAdult]);
 
     return (
@@ -140,7 +142,8 @@ const ProfileView = () => {
         let totalMinutes = 0; let typeCount = { tv: 0, movie: 0 }; let genres = {};
         historyList.forEach(item => {
             totalMinutes += item.runtime || (item.Type === 'movie' ? 120 : 45);
-            typeCount[item.Type] = (typeCount[item.Type] || 0) + 1;
+            const bucket = item.Type === 'series' ? 'tv' : item.Type;
+            typeCount[bucket] = (typeCount[bucket] || 0) + 1;
             if (item.genres) item.genres.forEach(g => { genres[g] = (genres[g] || 0) + 1; });
         });
         const topGenres = Object.entries(genres).sort((a,b) => b[1] - a[1]).slice(0, 3).map(g => GENRE_MAP[g[0]] || "Unknown");
@@ -172,11 +175,15 @@ const ProfileView = () => {
     };
 
     const handleRemoveServer = (id) => {
-        setServers(prev => {
-            const remaining = prev.filter(s => s.id !== id);
-            if (selectedServerId === id) setSelectedServerId(remaining.length > 0 ? remaining[0].id : '');
-            return remaining;
-        });
+        if (servers.length <= 1) return;
+        const remaining = servers.filter(s => s.id !== id);
+        setServers(remaining);
+        if (selectedServerId === id) setSelectedServerId(remaining[0].id);
+    };
+
+    const handleResetServers = () => {
+        setServers(DEFAULT_SERVERS);
+        if (!DEFAULT_SERVERS.some(s => s.id === selectedServerId)) setSelectedServerId(DEFAULT_SERVERS[0].id);
     };
 
     return (

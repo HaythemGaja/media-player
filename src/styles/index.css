@@ -21,6 +21,13 @@ body {
 .bg-theme-light { background-color: var(--theme-light) !important; }
 .border-theme { border-color: var(--theme-color) !important; }
 .stroke-theme { stroke: var(--theme-color) !important; }
+/* Variant forms actually used in JSX class names (hover:/focus:/group-hover: themed utilities) */
+.hover\:text-theme:hover { color: var(--theme-color) !important; }
+.hover\:bg-theme:hover { background-color: var(--theme-color) !important; }
+.hover\:bg-theme-hover:hover { background-color: var(--theme-hover) !important; }
+.hover\:border-theme:hover { border-color: var(--theme-color) !important; }
+.focus\:border-theme:focus { border-color: var(--theme-color) !important; }
+.group:hover .group-hover\:border-theme\/50 { border-color: var(--theme-light) !important; border-color: color-mix(in srgb, var(--theme-color) 50%, transparent) !important; }
 
 /* Hide Scrollbars securely */
 .hide-scrollbar { 

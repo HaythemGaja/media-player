@@ -20,11 +20,11 @@ const THEMES = [
 const App = () => {
     const { AppContext, MoviesView, TvView, SearchView, ProfileView, SeeAllView, DetailsModal, PlayerOverlay, ScheduleView, DEFAULT_SERVERS } = window.UIP;
 
-    const [tmdbKey, setTmdbKey] = useState(() => localStorage.getItem('vaTmdbKey') || '15d2ea6d0dc1d476efbca3eba2b9bbfb');
-    const [selectedServerId, setSelectedServerId] = useState(() => localStorage.getItem('vaServer') || 'vidsrc2');
-    const [dbLanguage, setDbLanguage] = useState(() => localStorage.getItem('vaLanguage') || 'en-US');
-    const [servers, setServers] = useState(() => { try { const saved = localStorage.getItem('vaServers'); return saved ? JSON.parse(saved) : DEFAULT_SERVERS; } catch(e) { return DEFAULT_SERVERS; } });
-    const [appTheme, setAppTheme] = useState(() => { try { return JSON.parse(localStorage.getItem('vaTheme')) || THEMES[0]; } catch(e) { return THEMES[0]; } });
+    const [tmdbKey, setTmdbKey] = useState(() => { try { return localStorage.getItem('vaTmdbKey') || '15d2ea6d0dc1d476efbca3eba2b9bbfb'; } catch(e) { return '15d2ea6d0dc1d476efbca3eba2b9bbfb'; } });
+    const [selectedServerId, setSelectedServerId] = useState(() => { try { return localStorage.getItem('vaServer') || 'vidsrc2'; } catch(e) { return 'vidsrc2'; } });
+    const [dbLanguage, setDbLanguage] = useState(() => { try { return localStorage.getItem('vaLanguage') || 'en-US'; } catch(e) { return 'en-US'; } });
+    const [servers, setServers] = useState(() => { try { const saved = localStorage.getItem('vaServers'); const parsed = saved ? JSON.parse(saved) : null; return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_SERVERS; } catch(e) { return DEFAULT_SERVERS; } });
+    const [appTheme, setAppTheme] = useState(() => { try { const t = JSON.parse(localStorage.getItem('vaTheme')); return t && t.color && t.hover && t.light ? t : THEMES[0]; } catch(e) { return THEMES[0]; } });
     
     const [favorites, setFavorites] = useState(() => { try { return JSON.parse(localStorage.getItem('vaFavorites')) || []; } catch(e) { return []; } });
     const [historyList, setHistoryList] = useState(() => { try { return JSON.parse(localStorage.getItem('vaHistory')) || []; } catch(e) { return []; } });
@@ -130,15 +130,15 @@ const App = () => {
     const launchPlayer = (item, season = null, episode = null, epTitle = null, fullDetails = null) => {
         const type = item.media_type || item.Type || (item.name ? 'tv' : 'movie');
         setActivePlayerMedia({ tmdbId: item.id, imdbId: item.imdbID || item.external_ids?.imdb_id || fullDetails?.external_ids?.imdb_id, type: type === 'series' ? 'tv' : type, season, episode, title: item.title || item.name || item.Title });
-        if (type === 'tv' || type === 'series') markEpisodeWatched(item.id, season, episode, true);
+        if ((type === 'tv' || type === 'series') && season != null && episode != null) markEpisodeWatched(item.id, season, episode, true);
 
         const histId = `${item.id}-${season || '0'}-${episode || '0'}`;
         const newRecord = {
-            historyId: histId, id: item.id, imdbID: item.imdbID || item.external_ids?.imdb_id, Title: item.title || item.name || item.Title, Type: type,
+            historyId: histId, id: item.id, imdbID: item.imdbID || item.external_ids?.imdb_id || fullDetails?.external_ids?.imdb_id, Title: item.title || item.name || item.Title, Type: type,
             Poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster, backdrop: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : item.backdrop,
             season, episode, epTitle, timestamp: Date.now(), 
-            runtime: fullDetails?.runtime || (fullDetails?.episode_run_time?.[0]) || (type === 'movie' ? 120 : 45), 
-            genres: fullDetails?.genres?.map(g => g.id) || item.genre_ids || [], progress: 10 
+            runtime: fullDetails?.runtime || (fullDetails?.episode_run_time?.[0]) || item.runtime || (type === 'movie' ? 120 : 45), 
+            genres: fullDetails?.genres?.map(g => g.id) || item.genre_ids || item.genres || [], progress: 10 
         };
         setHistoryList(prev => [newRecord, ...prev.filter(h => h.historyId !== histId)].slice(0, 500));
         closeDetails();

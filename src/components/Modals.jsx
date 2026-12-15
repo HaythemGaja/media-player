@@ -18,26 +18,32 @@ const DetailsModal = ({ media, onClose }) => {
         setLoading(true);
         fetch(`https://api.themoviedb.org/3/${type}/${media.id}?api_key=${tmdbKey}&language=${dbLanguage}&append_to_response=external_ids,credits,videos`)
             .then(res => res.json()).then(data => {
+                if (!data || !data.id) throw new Error('Failed to load details');
                 setDetails(data);
                 if (type === 'tv' && data.seasons?.length > 0) {
-                    setSeason(media.season ? parseInt(media.season) : (data.seasons.find(s => s.season_number > 0)?.season_number || 1));
+                    const nw = media.newEpInfo || media.nextEpInfo;
+                    setSeason(media.season ? parseInt(media.season) : (nw?.season_number || data.seasons.find(s => s.season_number > 0)?.season_number || 1));
                 } else setLoading(false);
-            });
+            }).catch(() => setLoading(false));
     }, [media.id, type, tmdbKey, dbLanguage]);
 
     useEffect(() => {
         if (type === 'tv' && details) {
+            let cancelled = false;
             setLoading(true);
-            fetch(`https://api.themoviedb.org/3/tv/${media.id}/season/${season}?api_key=${tmdbKey}&language=${dbLanguage}`).then(res => res.json()).then(data => { setEpisodes(data.episodes || []); setLoading(false); });
+            fetch(`https://api.themoviedb.org/3/tv/${media.id}/season/${season}?api_key=${tmdbKey}&language=${dbLanguage}`).then(res => res.json()).then(data => { if (cancelled) return; setEpisodes(data.episodes || []); setLoading(false); }).catch(() => { if (!cancelled) { setEpisodes([]); setLoading(false); } });
+            return () => { cancelled = true; };
         }
     }, [season, details, media.id, tmdbKey, dbLanguage]);
 
-    if (!details) return <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center"><LoadingSpinner/></div>;
+    if (!details) return <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center" onClick={loading ? undefined : onClose}>{loading ? <LoadingSpinner/> : <div className="text-center text-gray-300 px-4"><p className="mb-4">Failed to load details.</p><button onClick={onClose} className="bg-theme px-4 py-2 rounded font-bold text-white">Close</button></div>}</div>;
     
     const isFav = favorites.some(f => f.id === details.id);
     const showWatchedMap = watchedEpisodes[details.id] || {};
     const videos = details.videos?.results || [];
     const trailer = videos.find(v => v.type === 'Trailer' && v.site === 'YouTube') || videos.find(v => v.site === 'YouTube');
+    const nwInfo = media.newEpInfo || media.nextEpInfo;
+    const startEpisode = nwInfo && Number(season) === nwInfo.season_number ? nwInfo.episode_number : (episodes[0]?.episode_number || 1);
 
     return (
         <div className="fixed inset-0 z-[60] bg-[#0f0f0f] overflow-y-auto hide-scrollbar animate-in slide-in-from-bottom-4" dir={isRTL ? 'rtl' : 'ltr'}>
@@ -51,7 +57,7 @@ const DetailsModal = ({ media, onClose }) => {
                             <button onClick={() => setShowTrailer(false)} className={`absolute top-4 ${isRTL ? 'right-4' : 'left-4'} z-20 bg-black/60 p-3 rounded-full text-white hover:bg-black/80 backdrop-blur-md`}><ArrowLeft size={24} /></button>
                         </>
                     ) : (
-                        <img src={`https://image.tmdb.org/t/p/w1280${details.backdrop_path || details.poster_path}`} className="w-full h-full object-cover object-center" />
+                        (details.backdrop_path || details.poster_path) ? <img src={`https://image.tmdb.org/t/p/w1280${details.backdrop_path || details.poster_path}`} className="w-full h-full object-cover object-center" /> : null
                     )}
                     {!showTrailer && <div className="absolute inset-0 modal-gradient flex items-end p-6 md:p-10 pointer-events-none"><h2 className="text-4xl md:text-6xl font-extrabold text-white drop-shadow-xl">{details.title || details.name}</h2></div>}
                 </div>
@@ -66,7 +72,7 @@ const DetailsModal = ({ media, onClose }) => {
                     </div>
 
                     <div className="flex gap-3 md:gap-4 max-w-xl">
-                        <button onClick={() => launchPlayer(details, type === 'tv' ? season : null, type === 'tv' ? (episodes[0]?.episode_number || 1) : null, null, details)} className="flex-1 flex items-center justify-center gap-2 bg-white text-black py-3 md:py-4 rounded-xl font-bold md:text-lg hover:bg-gray-200 transition-colors shadow-lg">
+                        <button onClick={() => launchPlayer(details, type === 'tv' ? season : null, type === 'tv' ? startEpisode : null, null, details)} className="flex-1 flex items-center justify-center gap-2 bg-white text-black py-3 md:py-4 rounded-xl font-bold md:text-lg hover:bg-gray-200 transition-colors shadow-lg">
                             <Play size={22} className="fill-black" /> {type === 'movie' ? 'Play Movie' : 'Start Watching'}
                         </button>
                         {trailer && (
@@ -128,7 +134,7 @@ const DetailsModal = ({ media, onClose }) => {
                         <div className="mt-6">
                             <div className="flex items-center justify-between mb-6">
                                 <h3 className="font-bold text-xl text-white">Episodes</h3>
-                                <select value={season} onChange={(e) => setSeason(e.target.value)} className="bg-neutral-800 text-white rounded-lg px-4 py-2 outline-none border border-neutral-700 focus:border-theme">
+                                <select value={season} onChange={(e) => setSeason(parseInt(e.target.value))} className="bg-neutral-800 text-white rounded-lg px-4 py-2 outline-none border border-neutral-700 focus:border-theme">
                                     {(details.seasons || []).filter(s => s.season_number > 0).map(s => <option key={s.season_number} value={s.season_number}>Season {s.season_number}</option>)}
                                 </select>
                             </div>
@@ -199,11 +205,11 @@ const PlayerOverlay = () => {
 
     useEffect(() => { setIframeLoaded(false); }, [selectedServerId, activePlayerMedia]);
 
-    if (!activePlayerMedia) return null;
-    
+    const activeServer = servers.find(s => s.id === selectedServerId) || servers[0];
+
     const activeUrl = useMemo(() => {
-        const server = servers.find(s => s.id === selectedServerId) || servers[0];
-        let formatted = server.urlTemplate
+        if (!activePlayerMedia || !activeServer) return '';
+        let formatted = activeServer.urlTemplate
             .replace(/\{type\}/g, activePlayerMedia.type)
             .replace(/\{tmdb\}/g, activePlayerMedia.tmdbId)
             .replace(/\{imdb\}/g, activePlayerMedia.imdbId || activePlayerMedia.tmdbId);
@@ -211,8 +217,16 @@ const PlayerOverlay = () => {
         if (activePlayerMedia.type === 'tv' || activePlayerMedia.type === 'series') {
             return formatted.replace(/\{s\}/g, activePlayerMedia.season || '').replace(/\{e\}/g, activePlayerMedia.episode || '');
         }
-        return formatted.replace(/\/\{s\}\/\{e\}/g, '').replace(/[?&](s|season)=\{s\}&(e|episode)=\{e\}/g, '').replace(/-\{s\}-\{e\}/g, '').replace(/\{s\}/g, '').replace(/\{e\}/g, '').replace(/[?&]$/, '');
+        return formatted.replace(/\/\{s\}\/\{e\}/g, '').replace(/[?&](s|season)=\{s\}&(e|episode)=\{e\}/g, '').replace(/[?&](e|episode)=\{e\}&(s|season)=\{s\}/g, '').replace(/-\{s\}-\{e\}/g, '').replace(/[?&](s|season)=\{s\}$/g, '').replace(/[?&](e|episode)=\{e\}$/g, '').replace(/\{s\}/g, '').replace(/\{e\}/g, '').replace(/[?&]$/, '');
     }, [activePlayerMedia, selectedServerId, servers]);
+
+    if (!activePlayerMedia) return null;
+
+    if (!activeServer) return (
+        <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center px-4" onClick={() => setActivePlayerMedia(null)}>
+            <p className="text-gray-300 text-center">No streaming servers configured. Tap to close, then add one in Settings.</p>
+        </div>
+    );
 
     const closePlayer = () => setActivePlayerMedia(null);
 
@@ -240,7 +254,7 @@ const PlayerOverlay = () => {
                     <div className="flex items-center gap-2 flex-shrink-0 w-full sm:w-auto justify-end">
                         <button onClick={handleCast} className="p-2 rounded-full bg-neutral-900/80 hover:bg-neutral-800 transition-colors text-gray-300 hover:text-white" title="Cast to TV"><Cast size={18} /></button>
 
-                        {activePlayerMedia.type === 'tv' && (
+                        {activePlayerMedia.type === 'tv' && activePlayerMedia.episode != null && (
                             <button onClick={handleNextEpisode} className="flex items-center gap-1.5 text-gray-300 hover:text-white py-1.5 px-3 rounded-full bg-neutral-900/80 hover:bg-neutral-800 border border-neutral-700 transition-colors">
                                 <Play size={16} className="text-theme" />
                                 <span className="text-xs font-bold">Next Ep</span>

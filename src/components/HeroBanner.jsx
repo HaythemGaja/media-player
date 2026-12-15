@@ -40,7 +40,7 @@ const HeroBanner = ({ type }) => {
 
     if (items.length === 0) return <div className="h-[38vh] md:h-[45vh] w-full bg-neutral-900 animate-pulse"></div>;
     
-    const heroItem = items[currentIndex];
+    const heroItem = items[currentIndex % items.length];
     const isFav = favorites.some(f => f.id === heroItem.id);
 
     return (
