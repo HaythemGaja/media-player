@@ -192,7 +192,7 @@ const DetailsModal = ({ media, onClose }) => {
 };
 
 const PlayerOverlay = () => {
-    const { AppContext, LoadingSpinner } = window.UIP;
+    const { AppContext, LoadingSpinner, isSafeEmbedUrl } = window.UIP;
     const { selectedServerId, setSelectedServerId, servers, activePlayerMedia, setActivePlayerMedia, handleNextEpisode } = useContext(AppContext);
     
     const [iframeLoaded, setIframeLoaded] = useState(false);
@@ -226,6 +226,12 @@ const PlayerOverlay = () => {
     if (!activeServer) return (
         <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center px-4" onClick={() => setActivePlayerMedia(null)}>
             <p className="text-gray-300 text-center">No streaming servers configured. Tap to close, then add one in Settings.</p>
+        </div>
+    );
+
+    if (!activeUrl || !isSafeEmbedUrl(activeUrl)) return (
+        <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center px-4" onClick={() => setActivePlayerMedia(null)}>
+            <p className="text-gray-300 text-center">This server URL was blocked because it is not an http(s) web address. Tap to close, then fix or remove it in Settings.</p>
         </div>
     );
 

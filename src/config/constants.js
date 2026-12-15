@@ -33,3 +33,15 @@ window.UIP.ROW_CONFIGS = {
 window.UIP.GENRE_MAP = {
     28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary", 18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance", 878: "Science Fiction", 10770: "TV Movie", 53: "Thriller", 10759: "Action & Adventure", 10762: "Kids", 10763: "News", 10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap", 10767: "Talk", 10768: "War & Politics", 37: "Western"
 };
+
+// A server template is only ever loaded into the player iframe. Accept just
+// http(s) web addresses (plus protocol-relative and site-relative ones, which
+// resolve to http/https); script-scheme URLs such as javascript: would run in
+// this app's origin, so they are rejected. Parsing with URL also normalizes
+// case and strips tab/newline tricks before the scheme check.
+window.UIP.isSafeEmbedUrl = (url) => {
+    try {
+        const u = new URL(url, 'http://localhost/');
+        return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch (e) { return false; }
+};

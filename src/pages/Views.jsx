@@ -123,7 +123,7 @@ const ScheduleView = () => {
 };
 
 const ProfileView = () => {
-    const { AppContext, GENRE_MAP, DEFAULT_SERVERS } = window.UIP;
+    const { AppContext, GENRE_MAP, DEFAULT_SERVERS, isSafeEmbedUrl } = window.UIP;
     const { 
         historyList, setHistoryList, customLists, setCustomLists, favorites, openDetails, 
         hideAdult, setHideAdult, selectedServerId, setSelectedServerId,
@@ -171,6 +171,8 @@ const ProfileView = () => {
             const domain = finalTemplate.replace(/^(https?:\/\/)/, '').replace(/\/$/, '');
             finalTemplate = `https://${domain}/embed/{type}/{tmdb}/{s}/{e}`;
         }
+        const probeUrl = finalTemplate.replace(/\{type\}|\{tmdb\}|\{imdb\}|\{s\}|\{e\}/g, '1');
+        if (!isSafeEmbedUrl(probeUrl)) { alert('Server URL must be an http(s) web address. Example template: https://example.com/embed/{type}/{tmdb}/{s}/{e}'); return; }
         setServers(prev => [...prev, { id: 'server_' + Date.now(), name: customServerName, urlTemplate: finalTemplate }]);
         setCustomServerName(''); setCustomServerUrl('');
     };

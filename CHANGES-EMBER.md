@@ -612,3 +612,255 @@ the Node tests used.
   `manifest.json`, `sw.js`.
 
 No commits were made and no remotes were touched.
+
+---
+
+# Third targeted pass (appended)
+
+Scope: pass-1 and pass-2 sections above treated as done (nothing redone).
+This pass covered only the Dec 15 plan themes for this repo: clean-checkout
+buildability, README accuracy, and security (in this static PWA the
+"exported components" and file/URI questions are the `window.UIP` loader
+globals and every URL the app loads code or frames from). Every candidate
+below was reproduced before fixing; items that did not clear the bar are
+listed under Found, not fixed with their mechanisms.
+
+**Removals: none.** One file was added (`README.md`, H3). One visibility
+change beyond the fixes: a saved server template that resolves to a
+non-http(s) URL now shows a closable "blocked" message in the player
+instead of loading it (H1); previously such a template either executed
+or left a dead spinner.
+
+## Fixes applied
+
+### H1 (security) A saved `javascript:` server template executed in the app origin
+`src/config/constants.js` (new `isSafeEmbedUrl`), `src/pages/Views.jsx`
+(`handleAddServer`), `src/components/Modals.jsx` (`PlayerOverlay`).
+Mechanism before the fix: `handleAddServer` kept any pasted template that
+contained `{tmdb}` or `{imdb}` verbatim and persisted it in `vaServers`;
+`PlayerOverlay` substituted placeholders and set the result as the iframe
+`src`. A template such as `javascript:...//{tmdb}` therefore ran script
+in an `about:blank` iframe that inherits this app's origin — full access
+to `localStorage` — when the victim tapped Play. The realistic entry
+point is a "server URL" pasted from a forum, chat, or shared setup guide
+into Settings → Add Custom Server (this app's audience does exactly that),
+and the template persists across visits.
+
+Evidence before the fix (headless Chrome 158, throwaway probe in `/tmp`):
+planting `iframe.src = "javascript:window.parent.__uipPwned = 'ran|' +
+origin ..."` on the served app page produced
+`javascript_iframe_result: ran|http://127.0.0.1:8917|ls:1` — the script
+ran in the app origin and successfully wrote parent `localStorage`.
+
+Fix, at both ends of the path: (a) `isSafeEmbedUrl(url)` in
+`constants.js` parses with `URL` (normalizing case and stripping
+tab/newline tricks) and accepts only `http:`/`https:`, which also admits
+protocol-relative and site-relative addresses that resolve to those
+schemes; (b) `handleAddServer` dummy-substitutes `{type}`/`{tmdb}`/
+`{imdb}`/`{s}`/`{e}` → `1` in the candidate template and rejects it with
+an explanatory alert when the result is not http(s), so nothing unsafe is
+newly saved; (c) `PlayerOverlay` checks the fully substituted `activeUrl`
+(empty counts as unsafe) and renders the same closable message pattern as
+the existing no-server branch, covering templates saved before this fix.
+All six default templates and the normal movie/TV URLs are unaffected
+(executed in tests and in the browser below).
+
+Browser proof after the fix: with `vaServers` seeded to a
+`javascript:` template, Play showed the blocked message, no iframe was
+created, and the payload variable stayed unset; in Settings, filling the
+real inputs with `javascript:window.__uipPwned3=1//{tmdb}` (values read
+back verified), clicking Add Server fired the guard alert ("Server URL
+must be an http(s) web address. Example template: ...") and the saved
+server count stayed 1; restoring an https default server then played to
+`https://vidsrc2.ru/embed/movie/tt21357150` as before.
+
+### H2 (buildability/security) The two CDN helper scripts were unpinned
+`index.html`. The page loaded `https://unpkg.com/@babel/standalone/babel.min.js`
+(latest, whatever unpkg resolves today) and `https://cdn.tailwindcss.com`
+(latest). Babel standalone is the most privileged code on the page — it
+transpiles and the loader then executes every app file — and an upstream
+major bump (or CDN compromise) would either break boot for every clean
+checkout or silently change the code that runs. On the day of this pass
+unpkg resolved the unpinned URL to `@8.1.8` and the Tailwind CDN to
+`3.4.17`. Fix: pin exactly those versions
+(`@babel/standalone@8.1.8/babel.min.js`, `cdn.tailwindcss.com/3.4.17`).
+Evidence of zero behaviour change today: both pinned downloads are
+byte-identical to the unpinned downloads (`cmp` clean; md5
+`2851d373530887fcc6188d5a59585f2c` babel, `7a614b9a197e532c00d09a23b0996b5f`
+tailwind), and the post-fix browser probe booted clean on the pinned URLs
+with 0 uncaught exceptions. The esm.sh imports (react 18.2.0,
+react-dom/client, lucide-react 0.292.0) were already exact-pinned and are
+unchanged. Subresource integrity was deliberately not added; see
+Found, not fixed.
+
+### H3 (buildability/README) No README existed and the obvious open path dead-ends
+The tree contained no `README.md` (or any run instructions) at any point
+in passes 1–3. A clean-checkout user who opens `index.html` directly gets
+a dead end with no guidance: the loader `fetch`es sibling `src/` files,
+which browsers block from `file://`. Evidence (headless Chrome):
+navigating to `file://.../media-player/index.html` rendered
+`Crash: Failed to fetch` and nothing else. Fix: added `README.md`
+recording the actual requirements — serve over HTTP(S) (with the
+`python3 -m http.server 8000` example used for the probes below), internet
+required (CDN code, TMDB, embeds), PWA registration needs HTTPS/localhost,
+`node --test` for tests, and Settings/server-template configuration.
+Every command and claim in it was exercised or is pinned by a test
+(bare `node --test`, 32/32; HTTP serving; placeholder forms). No code
+path changed for this item.
+
+### Checked in this pass, no defect found
+- **Loader inventory:** all 9 paths the `index.html` loader fetches exist
+  on disk (new executed test reads the paths out of `index.html` itself);
+  every reference is relative (`./src/...`, `./manifest.json`, `./sw.js`,
+  `./src/styles/index.css`), no absolute `/src/...` paths, so serving
+  from a subpath works. A fresh copy of the whole tree in `/tmp` booted
+  identically (nav present, no crash, 0 exceptions).
+- **Other URL sinks:** the only `innerHTML` writes in the tree are the
+  static string in `src/index.jsx` and the loader crash screen in
+  `index.html` (see Found, not fixed for why the latter adds no
+  privilege). No `dangerouslySetInnerHTML`, `document.write`, `eval`,
+  `window.open`, or `location` assignment exists. TMDB titles, list and
+  server names render as React text (escaped); the YouTube trailer URL is
+  a fixed `https://www.youtube.com/embed/` prefix plus the TMDB video key
+  set as a React property. Search queries were already
+  `encodeURIComponent`-ed (F-era code, restated).
+- **Custom-server domain form:** a bare domain is upgraded to
+  `https://<domain>/embed/{type}/{tmdb}/{s}/{e}` by design (the input is
+  labelled "Server Domain"); arbitrary shapes belong in the full-template
+  form, now documented in the README. Non-http(s) results of either form
+  are rejected by H1.
+- **Service worker / manifest (security angle):** `sw.js` intercepts no
+  requests (`respondWith` is never called) so it cannot poison or pin a
+  stale response, and its scope is its own directory. The remote manifest
+  icon issue from pass 1 stands unchanged (see below).
+
+## Tests
+
+`tests/smoke.test.js` extended: 6 new tests (26 → 32). No pass-1/2 pin
+changed. New coverage: the shipped `isSafeEmbedUrl` executed over 8
+blocked shapes (plain/mixed-case/tab-injected/space-prefixed
+`javascript:`, `data:`, `file:`, `vbscript:`, invalid host) and 5 allowed
+shapes (https, http LAN, protocol-relative, site-relative, raw
+placeholder template), plus every default template raw and substituted;
+`PlayerOverlay` blocked branch present and ordered before the player
+render; `handleAddServer` guard present; both CDN scripts pinned with no
+unpinned URL left; all 9 loader paths extracted from `index.html` exist
+on disk; README documents serving, the `file://` failure, and
+`node --test`.
+
+- Command (from `media-player/`): `node --test`
+- Exact result: **32 tests, 32 pass, 0 fail** (Node v24.21.0).
+- `node --check` passes on `src/config/constants.js`, `sw.js`, and
+  `tests/smoke.test.js` (JSX files remain exercised by the browser run).
+
+### Browser verification on this machine (headless Chrome 158, loopback HTTP)
+Throwaway CDP probes in `/tmp/uip-p3/probe.mjs` (fresh profile per run,
+nothing added to the tree), run before and after the fixes:
+
+- Pre-fix: HTTP boot clean on then-current CDNs (Babel reported 8.1.8);
+  `javascript:` iframe primitive ran in app origin and wrote parent
+  `localStorage`; `file://` boot → `Crash: Failed to fetch`.
+- Post-fix: HTTP boot clean on pinned CDNs, 0 exceptions; seeded
+  `javascript:` template blocked at playback (message visible, no
+  iframe, payload unset); Settings add of a verified-filled
+  `javascript:` template fired the guard alert and saved nothing;
+  normal movie path rebuilt
+  `https://vidsrc2.ru/embed/movie/tt21357150`.
+- Fresh-copy check: the entire tree copied to `/tmp/uip-p3/fresh` and
+  served from there booted with nav present, no crash, 0 exceptions.
+
+### Build
+Still no build command (no `package.json`, bundler, or lockfile), and
+none was added. Serving the static tree over HTTP is the build; that was
+feasible here, including from a fresh copy, and is what the probes used.
+The README now says so explicitly, including that `file://` cannot work.
+
+## Found, not fixed (mechanism stated)
+
+- **`window.UIP` component exports are the loader design, not an exposure
+  bug.** All components are attached to `window.UIP` because the
+  no-bundler loader injects each `src/` file as a module script in order
+  and later files read earlier ones from `window`. Cross-origin embed
+  iframes cannot reach the parent window (same-origin policy), and any
+  script that can reach `window.UIP` is already same-origin code the
+  loader itself injected. Closing this means a bundler, which passes 1–2
+  already excluded as redesign scope.
+- **Loader crash screen interpolates `err.message` into `innerHTML`**
+  (`index.html`). The message sources are the fixed loader script list
+  (`HTTP Error <status>: <path>`), the static "Babel compiler missing"
+  string, and Babel parse errors over the app's own `src/` files. Anyone
+  who could put markup into those messages already controls files the
+  loader transpiles and executes as module scripts, so the sink grants
+  no additional privilege; it can only mangle the crash text. Left as is
+  under the evidence bar; switching that one write to `textContent` is a
+  safe optional tidy for the owner.
+- **No subresource integrity on the CDN scripts.** H2 pins exact versions
+  so contents cannot drift silently, but bytes are still whatever the
+  pinned URLs serve. SRI on the two classic scripts was not added: this
+  loader's esm.sh module imports carry no integrity attribute, so two
+  SRI tags would leave the module supply chain uncovered anyway, and a
+  wrong hash would brick boot outright with no fallback path. If the
+  owner wants integrity, it belongs with a bundled/offline build.
+- **An `http://` custom template on an HTTPS deployment is blocked by
+  the browser** as mixed content, leaving a blank player. H1 accepts
+  http(s) both ways; auto-upgrading http→https at playback was rejected
+  because http-only LAN embeds (a real custom-server case) would still
+  fail, just with a TLS error instead of a mixed-content block. The
+  full-template form lets the user choose `https://` where the provider
+  supports it. Not probed in a browser this pass (reasoned from the
+  mixed-content rule); the README states templates may be http or https
+  without promising either works on every deployment.
+- **Player/trailer iframes carry no `sandbox`.** Embed providers are
+  cross-origin, so they cannot read this app's storage directly, but an
+  unsandboxed embed can open popup ads. Adding `sandbox` risks breaking
+  providers that need scripts-plus-storage or popups to play, and real
+  playback by third parties is unverified here (see Unverified), so the
+  trade-off cannot be evidenced either way in this pass. Not changed.
+- **Everything in the pass-1 and pass-2 found-not-fixed lists stands
+  unchanged and was not redone**, including: bare-id storage identity
+  across media types; constant 10% Continue Watching progress; Next
+  Episode past a season's end; dead `animate-in` classes; single remote
+  SVG PWA icon (needs binary assets); service worker caches nothing;
+  fragile in-browser Babel loader with its 200 ms `setTimeout` in
+  `src/index.jsx`; corrupt-storage shapes beyond servers/theme; the
+  bundled TMDB key fallback; broken-image icons for poster-less stored
+  items; zoom disabled in the viewport meta; dead `ROW_CONFIGS.home`;
+  schedule near-midnight day shift; `MediaRow` items-prop staleness and
+  legacy `historyId`-less records; latent stale-response guards in
+  `MediaRow`/details first fetch; hardcoded `isRTL: false`;
+  ErrorBoundary without a recovery button.
+
+## Unverified, plainly
+
+- No Safari or Firefox pass and no physical device: touch scrolling,
+  PWA install prompts, service-worker registration on a real phone, and
+  WebView behaviour are untested. Chrome 158 headless on this Linux
+  machine only (this app is a web PWA; per instructions no emulator was
+  started).
+- Actual playback inside third-party embeds was not verified (only
+  iframe URL construction and the blocked-template branch), as in
+  passes 1–2; providers may block, geo-restrict, or fail regardless.
+- CDN byte-identity for H2 was verified on the day of the change; the
+  pinned URLs' continued availability is the CDNs' to keep.
+- The `http://`-on-HTTPS mixed-content item above was reasoned, not
+  probed; no HTTPS deployment of this tree exists here.
+- Settings sub-views beyond the exercised server add/remove/reset paths
+  (Schedule, Stats clicks) were not browser-driven this pass; their
+  code is unchanged since pass 2.
+
+## Files changed in this pass
+
+- `src/config/constants.js` — H1 (`isSafeEmbedUrl`)
+- `src/components/Modals.jsx` — H1 (playback-time block in `PlayerOverlay`)
+- `src/pages/Views.jsx` — H1 (save-time rejection in `handleAddServer`)
+- `index.html` — H2 (Babel 8.1.8 and Tailwind 3.4.17 pinned)
+- `README.md` — new (H3)
+- `tests/smoke.test.js` — 6 tests added (32 total)
+- `CHANGES-EMBER.md` — this appended section
+- Unchanged this pass: `src/App.jsx`, `src/index.jsx`,
+  `src/context/AppContext.jsx`, `src/components/Shared.jsx`,
+  `src/components/Grids.jsx`, `src/components/HeroBanner.jsx`,
+  `src/styles/index.css`, `manifest.json`, `sw.js`.
+
+No commits were made and no remotes were touched.
+

@@ -227,3 +227,79 @@ test('index.html does not load the unused hls.js bundle', () => {
   const html = read('index.html');
   assert.ok(!html.includes('hls.js'));
 });
+
+test('isSafeEmbedUrl allows http(s)/relative and blocks script schemes (executed)', () => {
+  // Evaluate constants.js for real (URL global supplied, as browsers do) and
+  // run the shipped checker over hostile and legitimate embed addresses.
+  const fakeWindow = {};
+  vm.runInNewContext(read('src/config/constants.js'), { window: fakeWindow, URL });
+  const { DEFAULT_SERVERS, isSafeEmbedUrl } = fakeWindow.UIP;
+  assert.equal(typeof isSafeEmbedUrl, 'function');
+  const blocked = [
+    'javascript:alert(1)//550',
+    'JaVaScRiPt:alert(1)',
+    'java\tscript:alert(1)',
+    ' javascript:alert(1)',
+    'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
+    'file:///etc/passwd',
+    'vbscript:msgbox(1)',
+    'https://exa mple.com/embed/1',
+  ];
+  for (const u of blocked) assert.equal(isSafeEmbedUrl(u), false, u);
+  const allowed = [
+    'https://vidsrc2.ru/embed/movie/tt0137523',
+    'http://192.168.1.5:8096/embed/tv/550/1/1',
+    '//player.example.com/embed/movie/550',
+    '/embed/movie/550',
+    'https://x.test/embed/{type}/{tmdb}/{s}/{e}',
+  ];
+  for (const u of allowed) assert.equal(isSafeEmbedUrl(u), true, u);
+  for (const s of DEFAULT_SERVERS) {
+    assert.equal(isSafeEmbedUrl(s.urlTemplate), true, 'raw template ' + s.id);
+    const played = s.urlTemplate.replace(/\{type\}/g, 'tv').replace(/\{tmdb\}/g, 550).replace(/\{imdb\}/g, 'tt0137523').replace(/\{s\}/g, 1).replace(/\{e\}/g, 2);
+    assert.equal(isSafeEmbedUrl(played), true, 'played url ' + s.id);
+  }
+});
+
+test('PlayerOverlay shows the blocked message instead of an iframe for unsafe embed URLs', () => {
+  const modals = read('src/components/Modals.jsx');
+  assert.ok(modals.includes('LoadingSpinner, isSafeEmbedUrl'));
+  assert.ok(modals.includes('!activeUrl || !isSafeEmbedUrl(activeUrl)'));
+  assert.ok(modals.includes('was blocked because it is not an http(s) web address'));
+  const blockedAt = modals.indexOf('was blocked because');
+  const closeAt = modals.indexOf('const closePlayer');
+  const noServerAt = modals.indexOf('No streaming servers configured');
+  assert.ok(noServerAt > -1 && blockedAt > noServerAt && closeAt > blockedAt, 'blocked branch sits between no-server branch and player render');
+});
+
+test('Add Custom Server rejects non-http(s) templates before saving', () => {
+  const views = read('src/pages/Views.jsx');
+  assert.ok(views.includes('isSafeEmbedUrl } = window.UIP'));
+  assert.match(views, /const probeUrl = finalTemplate\.replace\(/);
+  assert.ok(views.includes('if (!isSafeEmbedUrl(probeUrl))'));
+  assert.ok(views.includes('Server URL must be an http(s) web address'));
+});
+
+test('index.html pins the babel and tailwind CDN scripts to exact versions', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('https://unpkg.com/@babel/standalone@8.1.8/babel.min.js'));
+  assert.ok(html.includes('https://cdn.tailwindcss.com/3.4.17'));
+  assert.ok(!html.includes('@babel/standalone/babel.min.js'), 'unpinned babel url remains');
+  assert.ok(!html.includes('src="https://cdn.tailwindcss.com"'), 'unpinned tailwind url remains');
+});
+
+test('every script path in the index.html loader exists on disk', () => {
+  const html = read('index.html');
+  const paths = [...html.matchAll(/'\.\/(src\/[^']+)'/g)].map(m => m[1]);
+  assert.equal(paths.length, 9);
+  for (const p of paths) assert.ok(fs.existsSync(path.join(ROOT, p)), p);
+});
+
+test('README documents HTTP serving, the file:// failure, and the test command', () => {
+  const readme = read('README.md');
+  assert.ok(readme.includes('python3 -m http.server'));
+  assert.ok(readme.includes('http://localhost:8000/'));
+  assert.ok(readme.includes('file://'));
+  assert.ok(readme.includes('node --test'));
+  assert.ok(!readme.includes('npm install'));
+});
