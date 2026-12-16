@@ -24,13 +24,13 @@ const SeeAllView = ({ config, onBack }) => {
     return (
         <div className="pt-8 pb-24 px-4 max-w-5xl mx-auto min-h-screen animate-in fade-in">
             <div className="flex items-center gap-4 mb-6 sticky top-0 bg-[#0f0f0f]/90 backdrop-blur-md py-4 z-20">
-                <button onClick={onBack} className="p-2 bg-[#1e1e1e] hover:bg-[#2b2b2b] rounded-full"><ArrowLeft size={20}/></button>
+                <button onClick={onBack} aria-label="Back" className="p-2 bg-[#1e1e1e] hover:bg-[#2b2b2b] rounded-full"><ArrowLeft size={20}/></button>
                 <h1 className="text-xl font-bold">{config.title}</h1>
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4">
                 {items.map(item => (
-                    <div key={item.id} onClick={() => openDetails(item)} className="cursor-pointer transition-transform hover:scale-105 relative rounded-md">
-                        <img src={item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster} className="w-full aspect-[2/3] object-cover rounded-md shadow-lg" loading="lazy" />
+                    <div key={item.id} tabIndex={0} onClick={() => openDetails(item)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(item); } }} className="cursor-pointer transition-transform hover:scale-105 focus:scale-105 outline-none relative rounded-md">
+                        <img src={item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster} alt={item.title || item.name || ''} className="w-full aspect-[2/3] object-cover rounded-md shadow-lg" loading="lazy" />
                         <div className="absolute top-1 right-1 bg-black/70 text-white text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1"><Star size={10} className="fill-amber-400 text-amber-400" /> {item.vote_average ? item.vote_average.toFixed(1) : 'NR'}</div>
                     </div>
                 ))}

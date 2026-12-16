@@ -303,3 +303,138 @@ test('README documents HTTP serving, the file:// failure, and the test command',
   assert.ok(readme.includes('node --test'));
   assert.ok(!readme.includes('npm install'));
 });
+
+test('viewport meta does not disable pinch zoom', () => {
+  const html = read('index.html');
+  assert.ok(!html.includes('user-scalable=no'), 'user-scalable=no present');
+  assert.ok(!html.includes('maximum-scale'), 'maximum-scale present');
+  assert.ok(html.includes('width=device-width') && html.includes('viewport-fit=cover'));
+});
+
+test('hero backdrops are right-sized (w1280) and only neighbours of the active slide load', () => {
+  const hero = read('src/components/HeroBanner.jsx');
+  assert.ok(hero.includes('t/p/w1280'), 'w1280 hero backdrop missing');
+  assert.ok(!hero.includes('t/p/original'), 'original-size hero backdrop remains');
+  assert.ok(hero.includes('const nearActive'), 'neighbour gate missing');
+  assert.ok(hero.includes('index === (activeIndex + 1) % items.length'));
+  assert.ok(hero.includes('index === (activeIndex + items.length - 1) % items.length'));
+});
+
+test('MediaRow posters use w342 for the 112px slot', () => {
+  const shared = read('src/components/Shared.jsx');
+  assert.ok(shared.includes('image.tmdb.org/t/p/w342${item.poster_path}'));
+  assert.ok(!shared.includes('image.tmdb.org/t/p/w500${item.poster_path}'));
+});
+
+test('every img in src carries an alt attribute (executed scan)', () => {
+  const files = ['src/App.jsx', 'src/components/Shared.jsx', 'src/components/Grids.jsx', 'src/components/HeroBanner.jsx', 'src/components/Modals.jsx', 'src/pages/Views.jsx'];
+  for (const f of files) {
+    for (const line of read(f).split('\n')) {
+      if (line.includes('<img')) assert.ok(line.includes('alt='), f + ': ' + line.trim().slice(0, 80));
+    }
+  }
+});
+
+test('below-fold images lazy-load; the details backdrop stays eager (executed scan)', () => {
+  const files = ['src/components/Shared.jsx', 'src/components/Grids.jsx', 'src/components/Modals.jsx', 'src/pages/Views.jsx'];
+  for (const f of files) {
+    for (const line of read(f).split('\n')) {
+      if (!line.includes('<img')) continue;
+      if (line.includes('t/p/w1280')) continue; // modal hero backdrop: eager on purpose
+      assert.ok(line.includes('loading="lazy"'), f + ': ' + line.trim().slice(0, 80));
+    }
+  }
+});
+
+test('TV Time engine caches show details instead of refetching every show on any state change', () => {
+  const app = read('src/App.jsx');
+  assert.ok(app.includes('const showCacheRef = useRef(new Map());'));
+  assert.ok(app.includes('const cache = showCacheRef.current;'));
+  assert.ok(app.includes('filter(id => !cache.has('));
+  assert.ok(app.includes('cache.set(`${dbLanguage}|${missingIds[i]}`, show)'));
+  assert.ok(app.includes('const details = [...tvShows.keys()].map(id => cache.get('));
+  assert.ok(!app.includes('Array.from(tvShows.keys()).map(id =>'), 'fetch-every-show pattern remains');
+});
+
+test('clickable cards are keyboard-focusable with Enter/Space activation', () => {
+  const shared = read('src/components/Shared.jsx');
+  const grids = read('src/components/Grids.jsx');
+  const views = read('src/pages/Views.jsx');
+  const modals = read('src/components/Modals.jsx');
+  const count = (s, re) => (s.match(re) || []).length;
+  assert.ok(count(shared, /tabIndex=\{0\}/g) >= 3, 'Shared tab stops: MediaRow, ContinueWatching, NewEpisodes');
+  assert.ok(count(grids, /tabIndex=\{0\}/g) >= 1, 'Grids SeeAll card');
+  assert.ok(count(views, /tabIndex=\{0\}/g) >= 6, 'Views: search, schedule, favorites, list img, notification, server row');
+  assert.ok(modals.includes('tabIndex={isFuture ? -1 : 0}'), 'episode thumbnail (future episodes excluded from tab order)');
+  // cards wrapping a nested button must not double-fire on the button's keys
+  assert.ok(shared.includes('if (e.target !== e.currentTarget) return;'));
+  assert.ok(views.includes('if (e.target !== e.currentTarget) return;'));
+  // See All is a real button now, not a clickable span
+  assert.ok(shared.includes('<button onClick={() => onSeeAll'));
+  assert.ok(!shared.includes('<span onClick={() => onSeeAll'));
+});
+
+test('icon-only controls carry accessible names and states', () => {
+  const hero = read('src/components/HeroBanner.jsx');
+  assert.ok(hero.includes('aria-label="Previous slide"') && hero.includes('aria-label="Next slide"'));
+  assert.ok(hero.includes('aria-label={`Go to slide ${idx + 1}:'));
+  assert.ok(hero.includes("aria-current={idx === activeIndex ? 'true' : undefined}"));
+  const modals = read('src/components/Modals.jsx');
+  assert.ok(modals.includes('aria-label="Close"'));
+  assert.ok(modals.includes('aria-label="Exit trailer"'));
+  assert.ok(modals.includes('aria-pressed={isEpWatched}'));
+  assert.ok(modals.includes('aria-label="Season"'));
+  assert.ok(modals.includes('title="Trailer"'));
+  assert.ok(modals.includes('Video player: ${activePlayerMedia.title}'));
+  assert.ok(modals.includes('aria-label="Select server"'));
+  const views = read('src/pages/Views.jsx');
+  for (const label of ['aria-label="Search movies and shows"', 'aria-label="Notifications"', 'aria-label="Settings"', 'aria-label="List name"', 'aria-label="Server name"', 'aria-label="Server domain or full embed template"', 'aria-label="Safe Search"', 'htmlFor="tmdb-api-key"', 'id="tmdb-api-key"']) {
+    assert.ok(views.includes(label), label);
+  }
+  assert.ok(views.includes('aria-pressed={hideAdult}'));
+  assert.ok(views.includes('aria-expanded={showNotif}'));
+  const app = read('src/App.jsx');
+  assert.ok(app.includes("aria-current={isActive ? 'page' : undefined}"));
+  const shared = read('src/components/Shared.jsx');
+  assert.ok(shared.includes('role="status"') && shared.includes('aria-label="Loading"'));
+  const grids = read('src/components/Grids.jsx');
+  assert.ok(grids.includes('aria-label="Back"'));
+});
+
+test('hero dots have a 24px-class hit area with the visual bar unchanged', () => {
+  const hero = read('src/components/HeroBanner.jsx');
+  assert.ok(hero.includes('className="p-2.5 flex items-center justify-center"'));
+  assert.ok(hero.includes('<span className={`h-1 rounded-full'));
+  // the narrower Info column button measured 20px wide pre-fix; padding lifts it over 24px
+  assert.ok(hero.includes('hover:text-white transition-colors px-2'));
+});
+
+test('details modal traps Tab, closes on Escape, and restores focus; player traps Tab too', () => {
+  const modals = read('src/components/Modals.jsx');
+  const detailsPart = modals.split('const PlayerOverlay')[0];
+  assert.ok(detailsPart.includes("if (e.key === 'Escape') { onCloseRef.current(); return; }"), 'details Escape handler');
+  assert.equal(modals.split("document.addEventListener('keydown', onKeyDown)").length - 1, 2, 'one trap listener per overlay');
+  assert.equal(modals.split('tabIndex={-1}').length - 1, 5, 'details x2 roots + player x3 roots are programmatically focusable');
+  assert.ok(modals.includes('prevFocus.focus({ preventScroll: true })'), 'focus restored on unmount');
+});
+
+test('reduced-motion users get no hero auto-advance and no CSS animation', () => {
+  const hero = read('src/components/HeroBanner.jsx');
+  assert.ok(hero.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches"));
+  const css = read('src/styles/index.css');
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(css.includes('.focus-within\\:border-theme:focus-within'));
+});
+
+test('small grey text uses gray-400 (AA contrast), gray-600 text gone (executed scan)', () => {
+  const files = ['src/App.jsx', 'src/components/Shared.jsx', 'src/components/Grids.jsx', 'src/components/HeroBanner.jsx', 'src/components/Modals.jsx', 'src/pages/Views.jsx'];
+  let gray500Modals = 0;
+  for (const f of files) {
+    const n = read(f).split('text-gray-500').length - 1;
+    if (f.endsWith('Modals.jsx')) gray500Modals = n; else assert.equal(n, 0, f);
+    assert.equal(read(f).split('text-gray-600').length - 1, 0, f + ' text-gray-600');
+  }
+  // the one survivor is the watched-toggle ICON colour (non-text, passes 3:1);
+  // its state is conveyed by aria-pressed, not colour alone
+  assert.equal(gray500Modals, 1);
+});

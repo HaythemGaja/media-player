@@ -864,3 +864,365 @@ The README now says so explicitly, including that `file://` cannot work.
 
 No commits were made and no remotes were touched.
 
+---
+
+# Fourth pass — performance and accessibility (appended)
+
+Scope: pass-1 to pass-3 sections above treated as done (nothing redone;
+the one standing item this pass supersedes is flagged under I4). This
+pass covered only the two new themes: measurable waste (network bytes,
+refetches, eager images) and unreachable controls (keyboard, names,
+targets, focus, zoom, motion, contrast). Every fix below was measured
+before changing anything; candidates that did not clear the bar are
+listed under Found, not fixed with their mechanisms.
+
+**Removals: none.** Visibility changes beyond the fixes: small grey
+text lightened one Tailwind step (I11); the hero dot row's hit area grew
+from 4px to 24px tall so the hero text block sits up to 20px higher
+(I6); row "See All" hit areas grew 8px taller (I6); jumping the hero to
+a far slide via a dot can now show the neutral backdrop briefly until
+that slide's `w1280` image arrives (neighbours stay preloaded, I1);
+inputs gained focus borders (I7). No layout, content, or feature
+changes otherwise.
+
+## Evidence method
+
+Headless Chrome 158 over loopback HTTP, CDP-driven throwaway probes
+(seeded `localStorage`, emulated reduced motion, real Tab/Enter/Escape
+key events, accessibility-tree dumps, per-request encoded-byte counts).
+This machine's `/tmp` refused file writes (EDQUOT / 0-byte `mv`), so
+probes lived in the workspace root during the runs and were deleted
+afterwards; every number below is from their captured output. Image
+variant sizes were also measured directly: HEAD `content-length` over
+5 trending backdrops/posters, and palette contrast ratios computed
+from the Tailwind hex values the classes resolve to.
+
+## Fixes applied
+
+### I1 (perf) Hero downloaded ten `original` backdrops (5.30 MB) at boot
+`src/components/HeroBanner.jsx`. Cold-boot measurement (movies home,
+cache disabled): 8,664,320 encoded bytes total, of which TMDB images
+were 7,644,207 (88%) and the hero alone 5,301,423 across all 10 slides
+mounted at `t/p/original` (opacity-0 slides included). Direct HEAD
+samples: `original` averaged 997,569 B/backdrop vs 141,362 B at
+`w1280` (7.1x). Fix: backdrops now use `w1280` (the same size the
+details modal already trusts full-screen), and the `src` is only set
+for the active slide and its two neighbours, preserving the crossfade
+for adjacent moves without mounting seven idle downloads/decodes.
+Post-fix boot: 3,125,750 encoded bytes total (−64%), hero `original`
+requests 0, exactly 3 hero images carrying `src`. Trade-off: a dot
+jump to a non-neighbour slide briefly shows the placeholder until its
+`w1280` arrives.
+
+### I2 (perf) TV Time engine refetched every show on any state change
+`src/App.jsx`. The notifications/schedule effect depends on
+`[favorites, customLists, historyList, watchedEpisodes, tmdbKey,
+dbLanguage]` and refetched `/tv/{id}` for every followed show on each
+run (G2 fixed the stale-repaint correctness; the waste remained):
+playing any movie (history write), toggling one episode watched, or
+typing one character of the TMDB key each refetched all N shows.
+Probe (5 seeded TV favourites): initial load 5 fetches; one
+watched-toggle click → 5 more. Fix: a session cache (`useRef` Map
+keyed `language|id`, successes only) — the effect fetches only ids not
+yet cached and recomputes notifications/schedule from cached payloads
+on later runs. Post-fix probe: toggle → 0 fetches (initial load still
+5). Keying by language (not API key) is deliberate: TMDB payloads are
+key-independent, so keystrokes in Settings no longer refetch either;
+a failed fetch caches nothing and retries next run.
+
+### I3 (perf) Row posters oversized; below-fold lists loaded eagerly
+`src/components/Shared.jsx` (MediaRow), plus lazy attributes in
+`Shared.jsx`, `Views.jsx`, `Modals.jsx`. (a) MediaRow posters used
+`w500` (measured avg 78,654 B) in a 112 CSS px slot; `w342` (avg
+39,234 B, 3x the slot) halves those bytes. Stored-item fallbacks
+(`item.Poster`, already `w500` URLs) are unchanged, as is the See All
+grid's `w500` (its ~152-170px cells justify it at 3x). (b) Only 2 of
+14 `<img>` sites were lazy. Seeded probe (40 distinct posters each):
+History tab had 32/40 loaded before any scroll, Watchlist 40/40.
+`loading="lazy"` added to Continue Watching stills, New Episodes
+stills, search results, Schedule posters, Watchlist/List/History/
+notification posters, cast photos, and episode stills. Post-fix:
+History 17/40 loaded before scroll (Chrome's lazy margin loads some
+near-viewport images), Watchlist 35/40, both complete after scrolling.
+The details-modal backdrop stays eager on purpose (it is the modal's
+above-fold hero), pinned by test.
+
+### I4 (a11y) Viewport disabled pinch zoom
+`index.html`. The meta carried `maximum-scale=1.0, user-scalable=no`
+(pass 1 restated it as an apparently deliberate lockdown). For
+low-vision users on engines that honour it (Android Chrome), content
+could not be magnified at all. Fix: both directives removed;
+`width=device-width, initial-scale=1.0, viewport-fit=cover` kept. This
+supersedes the pass-1 zoom note.
+
+### I5 (a11y) Mouse-only cards unreachable by keyboard
+Everywhere a `div`/`span`/`img` with `onClick` opened details, replaced
+with the app's existing MediaRow pattern (`tabIndex={0}` + Enter —
+extended to Space with `preventDefault`) in: Continue Watching cards,
+New Episodes cards, See All grid cards, search results, Schedule
+cards, Watchlist items, custom-list poster images, History-adjacent
+notification rows, Settings server rows, and episode thumbnails
+(future episodes keep `tabIndex={-1}`: they are not actionable). Row
+"See All" spans became real `<button>`s. Cards wrapping a nested
+button (Continue Watching remove, server remove) guard
+`e.target !== e.currentTarget` so the inner button's own keys never
+double-fire the card. Probe: before, 24 Tab presses in Search cycled
+only nav+input and never landed on any of the 13 results, and 4
+cursor-pointer elements were unfocusable (the See All spans); after,
+Tab lands on all 13 results in order and unfocusable clickables = 0.
+Enter on a focused MediaRow card opens the modal (browser-verified).
+
+### I6 (a11y) Unnamed buttons, 4px targets, silent toggle/tab states
+`HeroBanner.jsx`, `Modals.jsx`, `Views.jsx`, `Shared.jsx`,
+`Grids.jsx`, `App.jsx`. Chrome accessibility tree pre-fix: 20 buttons
+on Movies home, 12 unnamed (2 hero chevrons + 10 dots); targets
+measured 6x4px (active dot 20x4px). Fixes: chevrons and dots gained
+`aria-label`s (dots name their slide; active dot `aria-current`);
+dots restructured to a 24px-tall padded button around the unchanged
+visual bar (measured after: 26x24px, active 40x24px); chevrons and the
+Continue Watching remove button gained `focus:opacity-100` (they were
+`opacity-0` until hover — focusable but invisible); "See All" buttons
+padded to 40x24px; hero Info column padded to 36x39px (measured,
+was 20px wide); close/back/bell/settings/play/delete/remove-server/
+exit-trailer buttons gained labels (`aria-expanded` on the bell);
+episode watched toggles gained `aria-pressed` + stateful labels;
+profile sub-tabs gained `aria-pressed` + a visible focus colour;
+Safe Search toggle gained label + `aria-pressed`; bottom nav gained
+`aria-current="page"`. Post-fix AX tree: 24 buttons, 0 unnamed (the
++4 are the former See All spans); zero buttons under 24px in either
+dimension on the home view at 1280x820.
+
+### I7 (a11y) Placeholder-only inputs and invisible focus
+Search, list-name, server-name, and server-domain inputs had no
+accessible name beyond a disappearing placeholder; several inputs
+removed the focus outline with no replacement; the TMDB key's
+`<label>` was not associated with its input. Fixes: `aria-label` on
+all four inputs and the season `<select>`; `htmlFor`/`id` pairing for
+the TMDB key; `focus:border-theme` on text inputs (rule already
+existed from F4), a new `.focus-within\:border-theme` rule so the
+search container highlights while typing, `placeholder:text-gray-400`
+on placeholder-bearing inputs, and `focus-visible:text-white` on
+profile sub-tabs. Browser check: search input now reports its
+accessible name ("Search movies and shows") in the tab walk.
+
+### I8 (a11y) Modals leaked Tab to background controls; details had no Escape
+`src/components/Modals.jsx` (both components). Pre-fix tab walk with
+the details modal open reached the bottom-nav Schedule/Settings
+buttons and then the covered hero Play/Info/Watchlist/dots behind the
+opaque overlay; Escape did nothing in the details modal (player
+already handled it). Fix, same shape in both overlays: roots are
+programmatically focusable (`tabIndex={-1}` + ref) and take initial
+focus; a document `keydown` traps Tab/Shift+Tab among the overlay's
+visible focusables (including the zero-focusable loading/blocked
+branches, where Tab is swallowed), closes details on Escape, and
+restores focus to the opener on unmount (the player's existing Escape
+effect is unchanged). Post-fix walks: details cycles
+Close→Play Movie→Trailer→Watchlist→Add to List only; player cycles
+Cast→Select server→Close only; Escape closes details; closing the
+player returned focus to the original poster card (probe-verified
+end-to-end: Enter on card → modal → Play → Escape → focus back on the
+same card).
+
+### I9 (a11y) Unnamed iframes, missing alt text, silent spinner
+Both iframes (player, trailer) now carry `title` (player:
+`Video player: <title>`; probe-verified `Video player: Avengers:
+Doomsday` with the clean movie URL). All 14 `<img>` sites now carry
+`alt`: title text where the image is the sole content (See All grid,
+Watchlist, list posters), `alt=""` where adjacent text already names
+it (hero backdrop vs its `<h1>`, details backdrop vs `<h2>`, search/
+schedule/history/notification rows, episode stills, cast photos).
+`LoadingSpinner` gained `role="status"` + `aria-label="Loading"`.
+
+### I10 (a11y) Motion ignored prefers-reduced-motion
+Hero auto-advanced every 6s under emulated `prefers-reduced-motion`
+(probe: heading changed Avengers: Doomsday → Dune: Part Three within
+6.8s) with no pause control. Fix: the auto-advance effect returns
+early when the media query matches (manual arrows/dots/drag still
+work), and `index.css` gained the standard reduced-motion block
+collapsing animation/transition durations (spinner, pulse, scales,
+crossfade become effectively instant). Post-fix probe: heading
+unchanged after 6.8s under the same emulation.
+
+### I11 (a11y) Small grey text failed WCAG AA contrast
+Computed ratios (Tailwind hex on the app's backgrounds): `gray-500`
+3.45–3.96:1 and `gray-600` 2.21–2.54:1 across page/card/modal
+backgrounds — both below AA's 4.5:1 for normal text, and gray-600
+below even the 3:1 large-text floor; `gray-400` is 5.58–7.55:1
+everywhere. Every text-bearing `text-gray-500` site (bottom-nav idle
+labels at 10px, profile sub-tabs, empty states, 10px dates, stats
+labels, helpers) and the episode-overview `text-gray-600` branch now
+use `gray-400`; a test pins the remaining counts (see Tests). The one
+surviving `text-gray-500` is the watched-toggle icon colour —
+non-text at 3.84:1 on the modal background passes the 3:1 floor, and
+its state is now carried by `aria-pressed`, not colour alone.
+
+### Checked in this pass, no defect found
+- MediaRow cards already had `tabIndex`+Enter (the pattern I5 reuses);
+  hero chevrons measured 40px targets; bottom-nav buttons already had
+  a scale-based focus indicator; search already debounces 500ms; the
+  hero interval already cleans up; poster containers everywhere fix
+  aspect/height in CSS (checked all 14 img sites — no CLS-shaped hole
+  to pin); row/See All images were already lazy.
+
+## Tests
+
+`tests/smoke.test.js` extended: 12 new tests (32 → 44), no pass-1/2/3
+pin changed. New coverage: viewport allows zoom; hero `w1280` +
+neighbour gate; MediaRow `w342`; executed scans that every `<img>`
+has `alt`, that below-fold images are lazy while the details backdrop
+stays eager, and that `text-gray-500/600` text sites are gone (one
+icon-colour survivor pinned with its reason); engine cache pattern
+present and fetch-all pattern absent; per-file keyboard tab-stop
+counts and the nested-button target guard; accessible names/states
+across all touched files; dot/Info hit-area classes; trap listeners
+(2), Escape in details, 5 programmatically-focusable overlay roots;
+reduced-motion guard + CSS block.
+
+- Command (from `media-player/`): `node --test`
+- Exact result: **44 tests, 44 pass, 0 fail** (Node v24.21.0).
+- `node --check` passes on `src/config/constants.js`, `sw.js`, and
+  `tests/smoke.test.js`.
+
+### Browser verification on this machine (headless Chrome 158, loopback HTTP)
+Throwaway CDP probes (fresh profile per run, removed afterwards), run
+before and after the fixes:
+
+- Boot (cache disabled, encoded bytes): pre 8,664,320 total
+  (TMDB images 7,644,207; hero originals 5,301,423 / 10 imgs) → post
+  3,125,750 (TMDB images 2,095,907; hero originals 0; 3 hero `w1280`
+  with `src`). Final check: no crash text, 0 uncaught exceptions, AX
+  unnamed buttons 12 → 0, cursor-pointer-but-unfocusable 4 → 0,
+  buttons <24px: dots×10 + (post-button-conversion See All×4 at 16px
+  tall, subsequently padded) + Info at 20px wide → 0 after padding
+  (dots 26x24, See All 40x24, Info 36x39 measured in-browser).
+- Keyboard: Search results 0/13 reachable → 13/13 in tab order;
+  details modal leaked Tab to covered nav/hero controls and ignored
+  Escape → Tab cycles 5 modal controls only, Escape closes; player
+  iframe title `(none)` → `Video player: Avengers: Doomsday`, Tab
+  cycles its 3 controls, Escape closes, focus restored to the
+  originating card.
+- Reduced motion (emulated): hero advanced → hero holds still.
+- Engine (5 seeded shows): initial 5 fetches both runs; watched
+  toggle refetch 5 → 0.
+- Lazy lists (40 seeded distinct posters each): History loaded
+  pre-scroll 32 → 17, Watchlist 40 → 35; all load after scrolling.
+
+### Build
+Still no build command (no `package.json`, bundler, or lockfile), and
+none was added. Serving the static tree over HTTP is the build; that
+was feasible here and is what the tests and probes used.
+
+## Found, not fixed (mechanism stated)
+
+- **Theme-colour text fails AA in three of four presets.** Computed:
+  as text on page/card backgrounds indigo 3.05/2.82:1, Netflix red
+  4.00/3.70:1, Max purple 3.54/3.28:1 (normal text needs 4.5:1);
+  Hulu green passes as text (11.69:1) but white button text on it is
+  1.64:1. White on indigo/netflix/max buttons passes (6.29/4.79/5.42).
+  These are user-selectable brand presets; darkening/lightening them
+  or adding per-theme text-safe variants is a palette decision for
+  the owner, not a smallest-change fix. The neutral greys (I11) were
+  swapped because they carried no brand meaning.
+- **CDN/code weight is the loader design.** Measured identity sizes:
+  Babel standalone 2,287,787 B (548,236 encoded at boot), Tailwind
+  Play 407,279 B (127,028 encoded), lucide-react module 428,827 B.
+  Removing the in-browser transform/Play-CDN needs a bundler, which
+  prior passes excluded as redesign. Deferring the two head scripts
+  was examined and rejected: Babel must execute before the loader
+  transforms anything either way, so time-to-app does not improve,
+  and the loader already races it with a 100ms fallback.
+- **200ms mount delay** (`src/index.jsx`). Deliberate order hedge for
+  the injected-module loader (pass-1 standing item); shrinking it
+  risks a mount race for 200ms on a multi-second CDN boot.
+- **App re-renders the tree per keystroke in the TMDB-key input.**
+  The context value is an unmemoized object and `setTmdbKey` fires per
+  character. Its measurable consequence (engine refetch per
+  character) is fixed by I2; the residual render cost is small
+  because image `src`s are stable (no refetch/reload) and was not
+  measurable in milliseconds here, so a memoization refactor was
+  judged churn against regression risk on this pass's bar.
+- **History tab renders up to 500 rows** (the `launchPlayer` cap) with
+  no virtualization. I3 lazy-loads their images; the DOM cost of 500
+  rows remains when that tab is open.
+- **No landmark semantics** (no `<nav>`/`<main>`; bottom bar is a div
+  of labelled buttons, now with `aria-current`). Headings/buttons are
+  navigable and named; a semantics-only markup pass was left out as
+  non-control churn.
+- **Popover dismissal is mouse-first.** Notifications panel closes
+  via its bell toggle or outside click (no Escape); list/server menus
+  sit inside the trapped overlays, where Escape closes the whole
+  overlay. Reachable, but not per-popover idiomatic.
+- **Blocked/no-server player branches have no visible Close button**
+  (click-anywhere + "Tap to close" text from H1). Keyboard closes via
+  Escape and Tab is trapped (I8); adding a button was deferred to
+  avoid reworking the H1-pinned branches for a cosmetic gain.
+- **Episode title span remains mouse-only** (`Modals.jsx`): the same
+  launch action is keyboard-reachable on the thumbnail tab stop right
+  beside it; a second stop for one action would be noise.
+- **Font `@import` chain** (`index.css`): the Google Fonts stylesheet
+  arrived in 1,252 encoded bytes at boot with `display=swap`; against
+  an 8.7MB measured boot dominated by images/code it is not the lever
+  the bar asks for. Left as is.
+- **Everything in the pass-1 to pass-3 found-not-fixed lists stands**
+  except zoom (I4 supersedes it), including: bare-id storage identity;
+  constant 10% Continue Watching progress; Next Episode past season
+  end; dead `animate-in` classes; single remote SVG PWA icon; service
+  worker caches nothing; fragile in-browser loader; corrupt-storage
+  shapes beyond servers/theme; bundled TMDB key fallback; broken-image
+  icons for poster-less stored items (alt text does not hide the
+  graphic; only Continue Watching hides on error); dead
+  `ROW_CONFIGS.home`; schedule near-midnight shift; `MediaRow`
+  items-prop staleness; legacy `historyId`-less records; latent stale
+  guards in `MediaRow`/details first fetch; hardcoded `isRTL: false`;
+  ErrorBoundary without a recovery button.
+
+## Unverified, plainly
+
+- No emulator or physical device, no Safari/Firefox (per the standing
+  constraints): Chrome 158 headless on this Linux machine only.
+  Touch scrolling, phone-viewport wrap of the widened hero dot row,
+  and safe-area behaviour were not re-measured on a small viewport
+  (target sizes are CSS-px fixed, measured at 1280x820).
+- No real screen-reader pass (NVDA/JAWS/VoiceOver): evidence is the
+  Chrome accessibility tree plus scripted Tab/Enter/Escape walks.
+- Reduced motion was emulated via CDP; no OS-level setting was toggled.
+- Actual playback inside third-party embeds was not verified (iframe
+  URL + title only, as in prior passes).
+- Contrast ratios are arithmetic from palette hex values, not sampled
+  rendered pixels, and text over photographic backdrops (hero/details
+  titles) varies by image and was not measured.
+- Lazy-load counts depend on Chrome's lazy margin at an 820px-tall
+  viewport (17/40 History posters still loaded pre-scroll post-fix);
+  smaller phone viewports defer more, larger ones less.
+- TMDB/CDN availability and image sizes are as observed during the
+  probe runs; the 5-backdrop/5-poster size samples are indicative,
+  not a census.
+
+## Files changed in this pass
+
+- `index.html` — I4 (viewport zoom lock removed)
+- `src/styles/index.css` — I7 (`focus-within` theme rule), I10
+  (reduced-motion block)
+- `src/App.jsx` — I2 (engine cache), I6 (`aria-current`), I11 (nav grey)
+- `src/components/HeroBanner.jsx` — I1 (`w1280` + neighbour gate), I6
+  (labels, targets, focus visibility), I9 (alt), I10 (motion guard)
+- `src/components/Shared.jsx` — I3 (`w342`, lazy), I5 (card keyboard,
+  See All button), I6 (remove label/target), I9 (spinner status, alt)
+- `src/components/Grids.jsx` — I5 (card keyboard), I6 (back label),
+  I9 (alt)
+- `src/components/Modals.jsx` — I3 (lazy stills/photos), I5 (episode
+  thumbnail keyboard), I6 (toggle/select/close labels), I7 (select
+  label), I8 (traps, Escape, focus restore), I9 (iframe titles, alt),
+  I11 (grey text)
+- `src/pages/Views.jsx` — I3 (lazy), I5 (search/schedule/favorites/
+  list/notification/server keyboard), I6 (bell/gear/play/delete/
+  remove labels, tab pressed states), I7 (input labels, focus borders,
+  TMDB label pairing), I9 (alt), I11 (grey text)
+- `tests/smoke.test.js` — 12 tests added (44 total)
+- `CHANGES-EMBER.md` — this appended section
+- Unchanged this pass: `src/config/constants.js`,
+  `src/context/AppContext.jsx`, `src/index.jsx`, `manifest.json`,
+  `sw.js`, `README.md`.
+
+No commits were made and no remotes were touched.
+

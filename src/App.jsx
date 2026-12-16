@@ -1,4 +1,4 @@
-const { useState, useEffect, useMemo, Component } = React;
+const { useState, useEffect, useMemo, useRef, Component } = React;
 const { Film, Tv, Search, Settings, Calendar } = window.LucideIcons;
 
 class ErrorBoundary extends Component {
@@ -41,6 +41,7 @@ const App = () => {
     const [loadingNotifications, setLoadingNotifications] = useState(false);
 
     const persist = (key, value) => { try { localStorage.setItem(key, value); } catch(e) {} };
+    const showCacheRef = useRef(new Map());
 
     useEffect(() => {
         document.documentElement.style.setProperty('--theme-color', appTheme.color);
@@ -74,11 +75,14 @@ const App = () => {
                     setNotifications([]); setUpcomingEpisodes([]); setLoadingNotifications(false); return;
                 }
 
-                const promises = Array.from(tvShows.keys()).map(id =>
+                const cache = showCacheRef.current;
+                const missingIds = [...tvShows.keys()].filter(id => !cache.has(`${dbLanguage}|${id}`));
+                const fetched = await Promise.all(missingIds.map(id =>
                     fetch(`https://api.themoviedb.org/3/tv/${id}?api_key=${tmdbKey}&language=${dbLanguage}`).then(res => res.ok ? res.json() : null).catch(() => null)
-                );
-                const details = await Promise.all(promises);
+                ));
+                fetched.forEach((show, i) => { if (show) cache.set(`${dbLanguage}|${missingIds[i]}`, show); });
                 if (cancelled) return;
+                const details = [...tvShows.keys()].map(id => cache.get(`${dbLanguage}|${id}`) || null);
                 
                 const newEpsList = [];
                 const upcomingList = [];
@@ -198,7 +202,7 @@ const App = () => {
                                 const Icon = tab.icon;
                                 const isActive = activeTab === tab.id;
                                 return (
-                                    <button key={tab.id} onClick={() => {setActiveTab(tab.id); setSeeAllConfig(null); window.scrollTo(0,0);}} className={`flex flex-col items-center gap-1 focus:outline-none focus:scale-110 transition-all ${isActive ? 'text-theme' : 'text-gray-500 hover:text-gray-300'}`}>
+                                    <button key={tab.id} aria-current={isActive ? 'page' : undefined} onClick={() => {setActiveTab(tab.id); setSeeAllConfig(null); window.scrollTo(0,0);}} className={`flex flex-col items-center gap-1 focus:outline-none focus:scale-110 transition-all ${isActive ? 'text-theme' : 'text-gray-400 hover:text-gray-300'}`}>
                                         <Icon size={22} className={isActive ? 'stroke-theme' : ''} />
                                         <span className="text-[10px] font-medium">{tab.label}</span>
                                     </button>

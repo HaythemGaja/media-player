@@ -25,6 +25,7 @@ const HeroBanner = ({ type }) => {
 
     useEffect(() => {
         if (items.length <= 1) return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const timer = setInterval(nextSlide, 6000); 
         return () => clearInterval(timer);
     }, [items, nextSlide]);
@@ -52,14 +53,15 @@ const HeroBanner = ({ type }) => {
             </div>
 
             <div className="absolute inset-0 z-0 bg-neutral-900 pointer-events-none">
-                {items.map((item, index) => (
-                    <img key={item.id} src={`https://image.tmdb.org/t/p/original${item.backdrop_path || item.poster_path}`} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${index === activeIndex ? 'opacity-100' : 'opacity-0'}`} draggable="false" />
-                ))}
+                {items.map((item, index) => {
+                    const nearActive = index === activeIndex || index === (activeIndex + 1) % items.length || index === (activeIndex + items.length - 1) % items.length;
+                    return <img key={item.id} src={nearActive ? `https://image.tmdb.org/t/p/w1280${item.backdrop_path || item.poster_path}` : undefined} alt="" className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${index === activeIndex ? 'opacity-100' : 'opacity-0'}`} draggable="false" />;
+                })}
                 <div className="absolute inset-0 hero-gradient"></div>
             </div>
 
-            <button onClick={(e) => { e.stopPropagation(); prevSlide(); }} className="absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-black/50 p-2 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity hidden sm:block hover:bg-black/80"><ChevronLeft size={24}/></button>
-            <button onClick={(e) => { e.stopPropagation(); nextSlide(); }} className="absolute right-4 top-1/2 -translate-y-1/2 z-20 bg-black/50 p-2 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity hidden sm:block hover:bg-black/80"><ChevronRight size={24}/></button>
+            <button onClick={(e) => { e.stopPropagation(); prevSlide(); }} aria-label="Previous slide" className="absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-black/50 p-2 rounded-full text-white opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hidden sm:block hover:bg-black/80"><ChevronLeft size={24}/></button>
+            <button onClick={(e) => { e.stopPropagation(); nextSlide(); }} aria-label="Next slide" className="absolute right-4 top-1/2 -translate-y-1/2 z-20 bg-black/50 p-2 rounded-full text-white opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hidden sm:block hover:bg-black/80"><ChevronRight size={24}/></button>
 
             <div className="relative z-10 px-4 sm:px-8 flex flex-col items-center text-center space-y-3 pointer-events-none">
                 <h1 className="text-2xl md:text-4xl font-extrabold text-white drop-shadow-lg">{heroItem.title || heroItem.name}</h1>
@@ -78,15 +80,15 @@ const HeroBanner = ({ type }) => {
                     <button onClick={(e) => { e.stopPropagation(); openDetails(heroItem); }} className="flex-1 flex items-center justify-center gap-2 bg-white text-black py-2 rounded font-bold hover:bg-gray-200 transition-colors shadow-lg">
                         <Play size={18} className="fill-black" /> Play
                     </button>
-                    <button onClick={(e) => { e.stopPropagation(); openDetails(heroItem); }} className="flex flex-col items-center gap-1 text-gray-300 hover:text-white transition-colors">
+                    <button onClick={(e) => { e.stopPropagation(); openDetails(heroItem); }} className="flex flex-col items-center gap-1 text-gray-300 hover:text-white transition-colors px-2">
                         <Info size={20} />
                         <span className="text-[10px] font-medium">Info</span>
                     </button>
                 </div>
                 
                 <div className="flex gap-1.5 mt-2 pt-1 pointer-events-auto">
-                    {items.map((_, idx) => (
-                        <button key={idx} onClick={(e) => { e.stopPropagation(); setCurrentIndex(idx); }} className={`h-1 rounded-full transition-all duration-300 ${idx === activeIndex ? 'w-5 bg-theme' : 'w-1.5 bg-gray-600 hover:bg-gray-400'}`}></button>
+                    {items.map((item, idx) => (
+                        <button key={idx} aria-label={`Go to slide ${idx + 1}: ${item.title || item.name}`} aria-current={idx === activeIndex ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); setCurrentIndex(idx); }} className="p-2.5 flex items-center justify-center"><span className={`h-1 rounded-full transition-all duration-300 ${idx === activeIndex ? 'w-5 bg-theme' : 'w-1.5 bg-gray-600 hover:bg-gray-400'}`}></span></button>
                     ))}
                 </div>
             </div>

@@ -20,7 +20,7 @@ function useHorizontalScroll() {
 }
 
 const LoadingSpinner = () => (
-    <div className="flex justify-center items-center py-10">
+    <div role="status" aria-label="Loading" className="flex justify-center items-center py-10">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-theme"></div>
     </div>
 );
@@ -52,14 +52,14 @@ const MediaRow = ({ title, url, items, onSeeAll }) => {
                     {title === 'Recommended for You' && <Sparkles size={16} className="text-amber-400" />}
                     {title}
                 </h2>
-                <span onClick={() => onSeeAll && onSeeAll({title, url: url || items})} className="text-xs text-theme hover:opacity-80 font-semibold cursor-pointer">See All</span>
+                <button onClick={() => onSeeAll && onSeeAll({title, url: url || items})} className="text-xs text-theme hover:opacity-80 font-semibold cursor-pointer py-1">See All</button>
             </div>
             
             <div ref={scrollRef} className="flex overflow-x-auto gap-3 px-4 pb-2 hide-scrollbar">
                 {loading ? <div className="w-full flex gap-3">{[1,2,3,4,5].map(i => <div key={i} className="w-28 h-40 bg-[#1e1e1e] rounded-md flex-shrink-0 animate-pulse"></div>)}</div> : 
                     rowItems.map(item => (
-                        <div key={item.id} tabIndex={0} onClick={() => openDetails(item)} onKeyDown={(e) => e.key === 'Enter' && openDetails(item)} className="w-28 flex-shrink-0 cursor-pointer transition-transform hover:scale-105 focus:scale-105 outline-none relative rounded-md">
-                            <img src={item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : item.Poster} alt={item.title || item.name} className="w-full h-40 object-cover rounded-md shadow-lg" loading="lazy" />
+                        <div key={item.id} tabIndex={0} onClick={() => openDetails(item)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(item); } }} className="w-28 flex-shrink-0 cursor-pointer transition-transform hover:scale-105 focus:scale-105 outline-none relative rounded-md">
+                            <img src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : item.Poster} alt={item.title || item.name} className="w-full h-40 object-cover rounded-md shadow-lg" loading="lazy" />
                             <div className="absolute top-1 right-1 bg-black/70 text-white text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 backdrop-blur-md">
                                 <Star size={10} className="fill-amber-400 text-amber-400" /> {item.vote_average ? item.vote_average.toFixed(1) : 'NR'}
                             </div>
@@ -103,16 +103,16 @@ const ContinueWatchingRow = ({ filterType = 'all' }) => {
                     const progressPercent = item.progress || 10;
 
                     return (
-                    <div key={item.historyId} onClick={() => openDetails(item)} className="flex-shrink-0 cursor-pointer relative group rounded-md w-40">
+                    <div key={item.historyId} tabIndex={0} onClick={() => openDetails(item)} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(item); } }} className="flex-shrink-0 cursor-pointer relative group rounded-md w-40">
                         <div className="relative w-full aspect-video bg-neutral-800 rounded-md overflow-hidden border border-neutral-700 flex flex-col items-center justify-center">
-                            <img src={item.backdrop || item.Poster || item.icon} className="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity z-0" onError={(e) => e.target.style.display='none'} />
+                            <img src={item.backdrop || item.Poster || item.icon} className="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity z-0" onError={(e) => e.target.style.display='none'} alt="" loading="lazy" />
                             <div className="absolute inset-0 flex items-center justify-center z-10 bg-black/0 group-hover:bg-black/40 transition-colors">
                                 <PlayCircle size={36} className="text-white shadow-xl opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100 transition-all" />
                             </div>
                             <div className="absolute bottom-0 left-0 right-0 h-1 bg-neutral-700 z-10">
                                 <div className="h-full bg-theme shadow-sm" style={{ width: `${progressPercent}%` }}></div>
                             </div>
-                            <button onClick={(e) => { e.stopPropagation(); setHistoryList(prev => prev.filter(h => h.historyId !== item.historyId)); }} className="absolute top-2 right-2 bg-black/80 hover:bg-red-600 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-all z-20 shadow-lg"><X size={14} /></button>
+                            <button onClick={(e) => { e.stopPropagation(); setHistoryList(prev => prev.filter(h => h.historyId !== item.historyId)); }} aria-label={`Remove ${item.Title} from Continue Watching`} className="absolute top-2 right-2 bg-black/80 hover:bg-red-600 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all z-20 shadow-lg"><X size={14} /></button>
                         </div>
                         <div className="mt-1 flex justify-between items-start px-1">
                             <div className="flex flex-col w-full text-left">
@@ -143,9 +143,9 @@ const NewEpisodesRow = () => {
             <div ref={scrollRef} className="flex overflow-x-auto gap-3 px-4 pb-2 hide-scrollbar">
                 {loadingNotifications ? <div className="w-full flex gap-3">{[1,2,3].map(i => <div key={i} className="w-40 aspect-video bg-[#1e1e1e] rounded-md animate-pulse"></div>)}</div> : (
                     notifications.map(item => (
-                        <div key={item.id} onClick={() => openDetails(item)} className="w-40 flex-shrink-0 cursor-pointer relative group rounded-md">
+                        <div key={item.id} tabIndex={0} onClick={() => openDetails(item)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(item); } }} className="w-40 flex-shrink-0 cursor-pointer relative group rounded-md">
                             <div className="relative w-full aspect-video rounded-md overflow-hidden bg-neutral-800 border border-red-500/40">
-                                <img src={item.newEpInfo.still_path ? `https://image.tmdb.org/t/p/w300${item.newEpInfo.still_path}` : item.backdrop || item.Poster} className="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity" />
+                                <img src={item.newEpInfo.still_path ? `https://image.tmdb.org/t/p/w300${item.newEpInfo.still_path}` : item.backdrop || item.Poster} className="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity" alt="" loading="lazy" />
                                 <div className="absolute inset-0 flex items-center justify-center"><PlayCircle size={36} className="text-white opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all" /></div>
                                 <div className="absolute top-1 right-1 bg-red-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow flex items-center gap-1"><Sparkles size={8}/> NEW</div>
                             </div>

@@ -27,6 +27,7 @@ body {
 .hover\:bg-theme-hover:hover { background-color: var(--theme-hover) !important; }
 .hover\:border-theme:hover { border-color: var(--theme-color) !important; }
 .focus\:border-theme:focus { border-color: var(--theme-color) !important; }
+.focus-within\:border-theme:focus-within { border-color: var(--theme-color) !important; }
 .group:hover .group-hover\:border-theme\/50 { border-color: var(--theme-light) !important; border-color: color-mix(in srgb, var(--theme-color) 50%, transparent) !important; }
 
 /* Hide Scrollbars securely */
@@ -40,3 +41,12 @@ body {
 .hero-gradient { background: linear-gradient(to top, #0f0f0f 0%, rgba(15,15,15,0.8) 20%, transparent 60%); }
 .modal-gradient { background: linear-gradient(to top, #131313 0%, rgba(19, 19, 19, 0.8) 35%, transparent 100%); }
 img { transition: opacity 0.3s ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
